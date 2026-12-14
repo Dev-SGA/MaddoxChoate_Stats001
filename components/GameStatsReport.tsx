@@ -685,13 +685,16 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
   const [matchId, setMatchId] = useState(matches[matches.length - 1]?.id ?? "");
   const match = matches.find((item) => item.id === matchId) ?? matches[0];
   const [projected, setProjected] = useState(false);
-  useEffect(() => setProjected(Boolean(match.minutes && match.minutes < 90)), [match.id, match.minutes]);
+  // Always open on the minutes actually played; the 90' projection is opt-in.
+  useEffect(() => setProjected(false), [match.id]);
   const displayMatch = useMemo(
     () => (match.minutes && match.minutes < 90 && projected ? projectedMatch(match) : match),
     [match, projected],
   );
   const activeStats = tab === "fest" && fest ? fest : displayMatch;
-  const exportStats = useMemo(() => toGameStats(report, activeStats), [report, activeStats]);
+  // The PDF always reports what he actually did in the minutes played — never the projection.
+  const exportSource = tab === "fest" && fest ? fest : match;
+  const exportStats = useMemo(() => toGameStats(report, exportSource), [report, exportSource]);
   const topics = useMemo(() => buildTopics(activeStats), [activeStats]);
 
   const videoLinks: Record<string, string> = {};
