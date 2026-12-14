@@ -140,9 +140,7 @@
         "shots": 2,
         "onTarget": 0,
         "goals": 0,
-        "offTarget": 2,
-        "blocked": 0,
-        "woodwork": 0
+        "offTarget": 2
       }
     },
     {
@@ -178,9 +176,7 @@
         "shots": 3,
         "onTarget": 1,
         "goals": 0,
-        "offTarget": 2,
-        "blocked": 0,
-        "woodwork": 0
+        "offTarget": 2
       }
     },
     {
@@ -216,9 +212,7 @@
         "shots": 1,
         "onTarget": 0,
         "goals": 0,
-        "offTarget": 1,
-        "blocked": 0,
-        "woodwork": 0
+        "offTarget": 1
       }
     }
   ]

@@ -1,5 +1,6 @@
 import { BRAND } from "@/lib/brand";
-import { formatCount, type GameStats } from "@/lib/stats";
+import { Donut, Funnel, KpiTile, LegendBars, SplitBar, type ChartSegment } from "@/components/PdfCharts";
+import { formatCount, type Finishing, type GameStats } from "@/lib/stats";
 
 type StatsGamePdfSheetProps = {
   stats: GameStats;
@@ -177,6 +178,80 @@ function Section({
   );
 }
 
+/** Column section used by the chart layout: header, then free chart content. */
+function ChartColumn({
+  phase,
+  title,
+  playHref,
+  playIconUrl,
+  children,
+}: {
+  phase: Phase;
+  title: string;
+  playHref?: string;
+  playIconUrl: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={`spdf-section spdf-section--${phase} spdf-col spdf-col--${phase}`}>
+      <div className="spdf-section__head">
+        <h3 className="spdf-section__title">
+          {title}
+          <PdfPlay href={playHref} playIconUrl={playIconUrl} />
+        </h3>
+        <p className="spdf-section__phase">{PHASE_LABEL[phase]}</p>
+      </div>
+      <div className="spdf-col__body">{children}</div>
+    </section>
+  );
+}
+
+function SubHead({ children }: { children: React.ReactNode }) {
+  return <p className="spdf-col__subhead">{children}</p>;
+}
+
+function shotSegments(finishing: Finishing): { segments: ChartSegment[]; simple: boolean } {
+  const simple = finishing.blocked == null;
+  const segments: ChartSegment[] = simple
+    ? [
+        { label: "Accurate", value: finishing.onTarget, tone: "green" },
+        { label: "Inaccurate", value: finishing.offTarget, tone: "amber" },
+      ]
+    : [
+        { label: "On target", value: finishing.onTarget, tone: "green" },
+        { label: "Off target", value: finishing.offTarget, tone: "amber" },
+        ...(finishing.woodwork != null
+          ? [{ label: "Woodwork", value: finishing.woodwork, tone: "blue" as const }]
+          : []),
+        { label: "Blocked", value: finishing.blocked ?? 0, tone: "grey" },
+      ];
+  return { segments, simple };
+}
+
+function FinishingChart({ finishing }: { finishing: Finishing }) {
+  const { segments, simple } = shotSegments(finishing);
+  const goals = finishing.goals ?? 0;
+  return (
+    <>
+      <div className="spdf-col__chart">
+        <Donut
+          segments={segments}
+          size={190}
+          thickness={22}
+          center={`${pct(finishing.onTarget, finishing.shots)}%`}
+          caption={simple ? "accurate" : "on target"}
+        />
+      </div>
+      <LegendBars segments={segments} total={finishing.shots} />
+      <div className="spdf-col__kpis">
+        <KpiTile label="Total shots" value={finishing.shots} tone="navy" />
+        <KpiTile label={simple ? "Accurate" : "On target"} value={finishing.onTarget} tone="green" />
+        <KpiTile label={goals === 1 ? "Goal" : "Goals"} value={goals} tone={goals > 0 ? "gold" : "grey"} />
+      </div>
+    </>
+  );
+}
+
 export function StatsGamePdfSheet({
   stats,
   photoUrl,
@@ -196,13 +271,101 @@ export function StatsGamePdfSheet({
     passing,
     offensiveActions,
     finishing,
+    fixtures,
   } = stats;
 
   const sections: React.ReactNode[] = [];
 
+  /* Chart layout — matches tracked with the three-card model (Back-to-Goal Duels,
+     Offensive Actions, Finishing): three equal columns, one chart story each. */
+  const chartLayout = Boolean(offensiveActions);
+
+  if (chartLayout) {
+    if (backToGoalDuels) {
+      const total = backToGoalDuels.total ?? backToGoalDuels.heldOff;
+      const vertical = backToGoalDuels.verticalPasses ?? 0;
+      const key = backToGoalDuels.keyPasses ?? 0;
+      const generated = vertical + key;
+      const segments: ChartSegment[] = [
+        { label: "Won", value: backToGoalDuels.heldOff, tone: "green" },
+        { label: "Neutral", value: backToGoalDuels.neutral ?? 0, tone: "grey" },
+        { label: "Lost", value: backToGoalDuels.lost ?? 0, tone: "amber" },
+      ];
+      sections.push(
+        <ChartColumn
+          key="btg"
+          phase="hold-up-play"
+          title="Back-to-Goal Duels"
+          playHref={linkOf(backToGoalDuels)}
+          playIconUrl={playIconUrl}
+        >
+          <div className="spdf-col__chart">
+            <Donut segments={segments} size={150} center={formatCount(total)} caption="duels" />
+          </div>
+          <LegendBars segments={segments} total={total} />
+          <SubHead>Led to a vertical / key pass</SubHead>
+          <Funnel
+            steps={[
+              { label: "Duels", value: total, tone: "navy" },
+              { label: "→ Pass", value: generated, tone: "blue" },
+            ]}
+          />
+          <p className="spdf-col__note">
+            {formatCount(vertical)} vertical · {formatCount(key)} key {key === 1 ? "pass" : "passes"}
+          </p>
+        </ChartColumn>,
+      );
+    }
+
+    if (offensiveActions) {
+      const { passes, duels1v1: duels } = offensiveActions;
+      sections.push(
+        <ChartColumn
+          key="offensive"
+          phase="attacking"
+          title="Offensive Actions"
+          playHref={linkOf(passes) ?? linkOf(offensiveActions)}
+          playIconUrl={playIconUrl}
+        >
+          <SubHead>Passing</SubHead>
+          <SplitBar label="All passes" good={passes.completed} bad={passes.incomplete} />
+          <SplitBar label="Final third" good={passes.finalThirdCompleted} bad={passes.finalThirdIncomplete} />
+          <SubHead>1v1 duels</SubHead>
+          <Funnel
+            steps={[
+              { label: "1v1", value: duels.won + duels.lost, tone: "navy" },
+              { label: "Won", value: duels.won, tone: "green" },
+              { label: "→ Shot", value: duels.shots, tone: "blue" },
+            ]}
+          />
+          <p className="spdf-col__note">
+            {formatCount(duels.won)} won · {formatCount(duels.lost)} lost · {formatCount(duels.shots)}{" "}
+            {duels.shots === 1 ? "shot" : "shots"} generated
+          </p>
+        </ChartColumn>,
+      );
+    }
+
+    if (finishing) {
+      sections.push(
+        <ChartColumn
+          key="finishing"
+          phase="finishing"
+          title="Finishing"
+          playHref={linkOf(finishing)}
+          playIconUrl={playIconUrl}
+        >
+          <FinishingChart finishing={finishing} />
+        </ChartColumn>,
+      );
+    }
+  }
+
   /* Slot 1 — top-left standard section. */
 
-  if (duels1v1) {
+  if (chartLayout) {
+    // Sections already built above.
+  } else if (duels1v1) {
     const progressed = duels1v1.progressedToGoal ?? 0;
     const tiles =
       progressed > 0
@@ -295,14 +458,9 @@ export function StatsGamePdfSheet({
 
   /* Slot 2 — featured tall section: Finishing. */
 
-  if (finishing) {
+  if (finishing && !chartLayout) {
     const goals = finishing.goals ?? 0;
-    const woodwork = finishing.woodwork ?? 0;
-    const restTiles = [
-      ...(finishing.woodwork != null ? [{ label: "Woodwork", value: woodwork, tone: "blue" as Tone }] : []),
-      { label: "Blocked", value: finishing.blocked, tone: "grey" as Tone },
-      { label: "Goal", value: goals, tone: goals > 0 ? ("gold" as Tone) : ("grey" as Tone) },
-    ];
+    const shots = shotSegments(finishing);
     sections.push(
       <Section
         key="finishing"
@@ -314,28 +472,26 @@ export function StatsGamePdfSheet({
         playIconUrl={playIconUrl}
         layout="featured"
         aside={
-          <div className="spdf-tiers">
-            <StatTiles
-              tier="top"
-              playIconUrl={playIconUrl}
-              items={[
-                { label: "On Target", value: finishing.onTarget, tone: "green" },
-                { label: "Off Target", value: finishing.offTarget, tone: "amber" },
-              ]}
+          <div className="spdf-fin">
+            <Donut
+              segments={shots.segments}
+              size={132}
+              thickness={16}
+              center={`${pct(finishing.onTarget, finishing.shots)}%`}
+              caption={shots.simple ? "accurate" : "on target"}
             />
-            <StatTiles tier="rest" items={restTiles} playIconUrl={playIconUrl} />
+            <LegendBars segments={shots.segments} total={finishing.shots} />
           </div>
         }
         footer={
-          <RateBar
-            label="Shot accuracy"
-            value={pct(finishing.onTarget, finishing.shots)}
-            note={`${formatCount(finishing.onTarget)} of ${formatCount(finishing.shots)} shots on target`}
-            segments={[
-              { value: finishing.onTarget, tone: "green" },
-              { value: Math.max(finishing.shots - finishing.onTarget, 0), tone: "grey" },
-            ]}
-          />
+          <div className="spdf-col__kpis">
+            <KpiTile label={goals === 1 ? "Goal" : "Goals"} value={goals} tone={goals > 0 ? "gold" : "grey"} />
+            <KpiTile
+              label="Shot accuracy"
+              value={`${pct(finishing.onTarget, finishing.shots)}%`}
+              tone={finishing.onTarget > 0 ? "green" : "grey"}
+            />
+          </div>
         }
       />,
     );
@@ -343,7 +499,9 @@ export function StatsGamePdfSheet({
 
   /* Slot 3 — bottom-left standard section. */
 
-  if (runsInBehind) {
+  if (chartLayout) {
+    // Sections already built above.
+  } else if (runsInBehind) {
     sections.push(
       <Section
         key="runs-in-behind"
@@ -461,7 +619,9 @@ export function StatsGamePdfSheet({
 
   /* Slot 4 — full-width strip at the bottom. */
 
-  if (passing) {
+  if (chartLayout) {
+    // Sections already built above.
+  } else if (passing) {
     const share = pct(passing.intoBox, passing.finalThird);
     sections.push(
       <Section
@@ -548,8 +708,9 @@ export function StatsGamePdfSheet({
     );
   }
 
-  const gridClass =
-    sections.length === 3 && finishing
+  const gridClass = chartLayout
+    ? " spdf-grid--columns"
+    : sections.length === 3 && finishing
       ? " spdf-grid--featured"
       : sections.length === 3
         ? " spdf-grid--three"
@@ -594,6 +755,20 @@ export function StatsGamePdfSheet({
               ) : null}
               {meta.subtitle}
             </span>
+            {fixtures?.length ? (
+              <span className="spdf-head__fixtures">
+                {fixtures.map((fixture) => (
+                  <span key={fixture.id} className="spdf-head__fixture">
+                    {fixture.logo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={fixture.logo} alt="" className="spdf-head__fixture-logo" />
+                    ) : null}
+                    {fixture.shortLabel}
+                    {fixture.minutes ? <em>{fixture.minutes}&apos;</em> : null}
+                  </span>
+                ))}
+              </span>
+            ) : null}
           </div>
         </header>
 

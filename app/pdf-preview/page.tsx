@@ -1,16 +1,21 @@
 import { StatsGamePdfSheet } from "@/components/StatsGamePdfSheet";
 import { BRAND } from "@/lib/brand";
-import { getStatsReport, toGameStats } from "@/lib/stats";
+import { combinedMatch, getStatsReport, projectedMatch, toGameStats } from "@/lib/stats";
 
 type PdfPreviewPageProps = {
-  searchParams: Promise<{ match?: string }>;
+  searchParams: Promise<{ match?: string; proj?: string }>;
 };
 
 /** Dev-only route that renders the PDF sheet visible for screenshots/review. */
 export default async function PdfPreviewPage({ searchParams }: PdfPreviewPageProps) {
-  const { match: matchId } = await searchParams;
+  const { match: matchId, proj } = await searchParams;
   const report = getStatsReport();
-  const match = report.matches.find((item) => item.id === matchId) ?? report.matches[0];
+  const fest = report.matches.filter((item) => item.event === "Fest");
+  const found =
+    matchId === "fest" && fest.length > 0
+      ? combinedMatch(fest, "fest", "Fest")
+      : (report.matches.find((item) => item.id === matchId) ?? report.matches[0]);
+  const match = proj && found.minutes && found.minutes < 90 ? projectedMatch(found) : found;
   const stats = toGameStats(report, match);
 
   return (

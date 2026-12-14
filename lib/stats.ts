@@ -91,7 +91,8 @@ export type Finishing = {
   onTarget: number;
   goals?: number;
   offTarget: number;
-  blocked: number;
+  /** Left out when shots are only split into accurate / inaccurate (Fest matches). */
+  blocked?: number;
   woodwork?: number;
   videoLink?: string;
 };
@@ -118,7 +119,13 @@ export type MatchStats = {
   videos?: MatchVideo[];
   /** Numbers projected to a full match from the minutes played. */
   projected?: boolean;
+  /** Set on a combined view (e.g. Fest): how many matches were added up. */
+  games?: number;
+  /** Matches behind a combined view, for the PDF header. */
+  fixtures?: Fixture[];
 };
+
+export type Fixture = { id: string; shortLabel: string; logo?: string; minutes?: number };
 
 export type StatsReport = {
   meta: {
@@ -148,6 +155,7 @@ export type GameStats = {
   offensiveActions?: OffensiveActions | null;
   finishing?: Finishing | null;
   videos?: MatchVideo[];
+  fixtures?: Fixture[];
 };
 
 function scaleNumbers<T>(value: T, factor: number): T {
@@ -167,7 +175,7 @@ export function projectedMatch(match: MatchStats, targetMinutes = 90): MatchStat
   // Totals are re-summed from their rounded parts so the breakdowns still add up.
   if (duels?.total != null) duels.total = duels.heldOff + (duels.neutral ?? 0) + (duels.lost ?? 0);
   if (finishing) {
-    finishing.shots = finishing.onTarget + finishing.offTarget + finishing.blocked + (finishing.woodwork ?? 0);
+    finishing.shots = finishing.onTarget + finishing.offTarget + (finishing.blocked ?? 0) + (finishing.woodwork ?? 0);
   }
   return {
     ...match,
@@ -183,7 +191,51 @@ export function projectedMatch(match: MatchStats, targetMinutes = 90): MatchStat
   };
 }
 
+function sumNumbers<T>(values: T[]): T {
+  const present = values.filter((value) => value != null);
+  if (present.length === 0) return values[0];
+  const [first] = present;
+  if (typeof first === "number") return present.reduce((sum, value) => sum + (value as number), 0) as T;
+  if (Array.isArray(first) || typeof first !== "object") return first;
+  const keys = new Set(present.flatMap((value) => Object.keys(value as Record<string, unknown>)));
+  return Object.fromEntries(
+    [...keys].map((key) => {
+      const items = present.map((value) => (value as Record<string, unknown>)[key]);
+      // Video links belong to a single match — they are dropped from the combined view.
+      return [key, key.toLowerCase().includes("videolink") ? "" : sumNumbers(items)];
+    }),
+  ) as T;
+}
+
+/** Raw totals across a group of matches (e.g. the Fest tournament) — no per-90 projection. */
+export function combinedMatch(matches: MatchStats[], id: string, label: string): MatchStats {
+  const pick = <K extends keyof MatchStats>(key: K) => sumNumbers(matches.map((match) => match[key]));
+  return {
+    id,
+    label,
+    shortLabel: label,
+    event: matches[0]?.event,
+    minutes: matches.reduce((sum, match) => sum + (match.minutes ?? 90), 0),
+    games: matches.length,
+    fixtures: matches.map((match) => ({
+      id: match.id,
+      shortLabel: match.shortLabel,
+      logo: match.logo,
+      minutes: match.minutes,
+    })),
+    backToGoalDuels: pick("backToGoalDuels"),
+    backToGoalPlay: pick("backToGoalPlay"),
+    oneVoneFinishing: pick("oneVoneFinishing"),
+    duels1v1: pick("duels1v1"),
+    runsInBehind: pick("runsInBehind"),
+    passing: pick("passing"),
+    offensiveActions: pick("offensiveActions"),
+    finishing: pick("finishing"),
+  };
+}
+
 function minutesNote(match: MatchStats): string {
+  if (match.games) return `${match.games} matches combined · ${match.minutes}' played`;
   if (!match.minutes || match.minutes >= 90) return "";
   return match.projected ? `Proj. 90' (played ${match.minutes}')` : `${match.minutes}' played`;
 }
@@ -209,7 +261,9 @@ export function toGameStats(report: StatsReport, match: MatchStats): GameStats {
   return {
     meta: {
       ...report.meta,
-      subtitle: [match.event, match.label, minutesNote(match)].filter(Boolean).join(" · "),
+      subtitle: [match.event !== match.label ? match.event : undefined, match.label, minutesNote(match)]
+        .filter(Boolean)
+        .join(" · "),
       fileSlug: `${report.meta.session}-${match.id}${match.projected ? "-proj90" : ""}`,
     },
     player: report.player,
@@ -223,6 +277,7 @@ export function toGameStats(report: StatsReport, match: MatchStats): GameStats {
     offensiveActions: match.offensiveActions ?? null,
     finishing: match.finishing ?? null,
     videos: match.videos,
+    fixtures: match.fixtures,
   };
 }
 

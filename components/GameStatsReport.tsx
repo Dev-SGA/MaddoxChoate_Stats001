@@ -10,7 +10,14 @@ import { SgaCornerBrand } from "@/components/SgaCornerBrand";
 import { ProgressView } from "@/components/ProgressView";
 import { TopicsBoard, type Topic } from "@/components/TopicsBoard";
 import { BRAND } from "@/lib/brand";
-import { formatCount, projectedMatch, toGameStats, type MatchStats, type StatsReport } from "@/lib/stats";
+import {
+  combinedMatch,
+  formatCount,
+  projectedMatch,
+  toGameStats,
+  type MatchStats,
+  type StatsReport,
+} from "@/lib/stats";
 
 type GameStatsReportProps = {
   report: StatsReport;
@@ -610,14 +617,22 @@ function buildTopics(match: MatchStats): Topic[] {
   }
 
   if (finishing) {
-    const segments: Segment[] = [
-      { label: "On target", value: finishing.onTarget, tone: "positive" },
-      { label: "Off target", value: finishing.offTarget, tone: "warn" },
-      ...(finishing.woodwork != null
-        ? [{ label: "Woodwork", value: finishing.woodwork, tone: "accent" as BarTone }]
-        : []),
-      { label: "Blocked", value: finishing.blocked, tone: "muted" },
-    ];
+    // Without a blocked count the shots are only split into accurate / inaccurate.
+    const simple = finishing.blocked == null;
+    const segments: Segment[] = simple
+      ? [
+          { label: "Accurate", value: finishing.onTarget, tone: "positive" },
+          { label: "Inaccurate", value: finishing.offTarget, tone: "warn" },
+        ]
+      : [
+          { label: "On target", value: finishing.onTarget, tone: "positive" },
+          { label: "Off target", value: finishing.offTarget, tone: "warn" },
+          ...(finishing.woodwork != null
+            ? [{ label: "Woodwork", value: finishing.woodwork, tone: "accent" as BarTone }]
+            : []),
+          { label: "Blocked", value: finishing.blocked ?? 0, tone: "muted" },
+        ];
+    const scope = match.games ? "across the Fest matches" : "in the match";
     const goals = finishing.goals ?? 0;
 
     topics.push({
@@ -630,23 +645,23 @@ function buildTopics(match: MatchStats): Topic[] {
             <HeroCard
               title="Total shots"
               value={finishing.shots}
-              caption="All finishing attempts in the match"
+              caption={`All finishing attempts ${scope}`}
               href={linkOf(finishing)}
             />
             {goals > 0 ? (
               <BigStat
                 tag="Goal"
                 value={formatCount(goals)}
-                caption={`${formatCount(goals)} of ${formatCount(finishing.onTarget)} shots on target scored`}
+                caption={`${formatCount(goals)} of ${formatCount(finishing.onTarget)} ${simple ? "accurate shots" : "shots on target"} scored`}
                 tone="gold"
               />
             ) : (
-              <MiniCard title="Goals" value={0} note="No goals in this match" />
+              <MiniCard title="Goals" value={0} note={`No goals ${scope}`} />
             )}
           </StatGrid>
           <OutcomeMeter
             title="Shot outcome"
-            headline={`${percent(finishing.onTarget, finishing.shots)}% on target`}
+            headline={`${percent(finishing.onTarget, finishing.shots)}% ${simple ? "accurate" : "on target"}`}
             segments={segments}
             inlineLegend
           />
@@ -660,7 +675,13 @@ function buildTopics(match: MatchStats): Topic[] {
 
 export function GameStatsReport({ report }: GameStatsReportProps) {
   const { player, meta, matches } = report;
-  const [tab, setTab] = useState<"match" | "progress">("match");
+  const [tab, setTab] = useState<"match" | "fest" | "progress">("match");
+  const festMatches = useMemo(() => matches.filter((item) => item.event === "Fest"), [matches]);
+  // Raw totals across the Fest matches — no per-90 projection mixing (same as the Danilo / Blake reports).
+  const fest = useMemo(
+    () => (festMatches.length > 0 ? combinedMatch(festMatches, "fest", "Fest") : null),
+    [festMatches],
+  );
   const [matchId, setMatchId] = useState(matches[matches.length - 1]?.id ?? "");
   const match = matches.find((item) => item.id === matchId) ?? matches[0];
   const [projected, setProjected] = useState(false);
@@ -669,8 +690,9 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
     () => (match.minutes && match.minutes < 90 && projected ? projectedMatch(match) : match),
     [match, projected],
   );
-  const exportStats = useMemo(() => toGameStats(report, displayMatch), [report, displayMatch]);
-  const topics = useMemo(() => buildTopics(displayMatch), [displayMatch]);
+  const activeStats = tab === "fest" && fest ? fest : displayMatch;
+  const exportStats = useMemo(() => toGameStats(report, activeStats), [report, activeStats]);
+  const topics = useMemo(() => buildTopics(activeStats), [activeStats]);
 
   const videoLinks: Record<string, string> = {};
   for (const [key, group] of Object.entries({
@@ -683,11 +705,11 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
     offensiveActions: match.offensiveActions,
     finishing: match.finishing,
   })) {
-    if (group?.videoLink) videoLinks[key] = group.videoLink;
+    if (tab !== "fest" && group?.videoLink) videoLinks[key] = group.videoLink;
   }
 
   return (
-    <VideoLinksProvider key={match.id} initialVideoLinks={videoLinks}>
+    <VideoLinksProvider key={`${match.id}-${tab}`} initialVideoLinks={videoLinks}>
       <SgaCornerBrand />
 
       <div className="shell">
@@ -697,11 +719,15 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
             <p className="report-header__eyebrow">{BRAND.legal}</p>
             <h1 className="report-header__title">{meta.title}</h1>
             <p className="report-header__meta">
-              {tab === "progress" ? null : match.logo ? (
+              {tab === "progress" || tab === "fest" ? null : match.logo ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={match.logo} alt="" className="club-logo club-logo--meta" />
               ) : null}
-              {tab === "progress" ? "Progress across matches" : match.label}
+              {tab === "progress"
+                ? "Progress across matches"
+                : tab === "fest"
+                  ? `Fest · ${festMatches.length} matches`
+                  : match.label}
             </p>
           </div>
         </header>
@@ -717,6 +743,7 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
                 {(
                   [
                     { id: "match", label: "Match" },
+                    ...(fest ? [{ id: "fest", label: "Fest" } as const] : []),
                     { id: "progress", label: "Progress" },
                   ] as const
                 ).map((item) => (
@@ -725,7 +752,7 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
                     type="button"
                     role="tab"
                     aria-selected={tab === item.id}
-                    className={`match-nav__pill${tab === item.id ? " is-active" : ""}`}
+                    className={`match-nav__pill${tab === item.id ? " is-active" : ""}${item.id === "fest" ? " match-nav__pill--fest" : ""}`}
                     onClick={() => setTab(item.id)}
                   >
                     {item.label}
@@ -734,6 +761,27 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
               </div>
               {tab === "progress" ? (
                 <ProgressView matches={matches} />
+              ) : tab === "fest" && fest ? (
+                <>
+                  <div className="fest-banner">
+                    <span className="fest-banner__label">
+                      Fest · {festMatches.length} matches combined · {fest.minutes}' played
+                    </span>
+                    <span className="fest-banner__logos">
+                      {festMatches.map((item) => (
+                        <span key={item.id} className="fest-banner__team">
+                          {item.logo ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={item.logo} alt="" className="club-logo" />
+                          ) : null}
+                          {item.shortLabel}
+                          {item.minutes ? <span className="fest-banner__minutes">{item.minutes}'</span> : null}
+                        </span>
+                      ))}
+                    </span>
+                  </div>
+                  <TopicsBoard key="fest" topics={topics} heading="Fest breakdown" />
+                </>
               ) : (
                 <>
                   <MatchSwitcher matches={matches} activeId={match.id} onChange={setMatchId} />

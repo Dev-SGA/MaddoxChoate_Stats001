@@ -25,6 +25,7 @@ type TopicsBoardProps = {
   minutesDetail?: string;
   projected?: boolean;
   onProjectedChange?: (projected: boolean) => void;
+  heading?: string;
 };
 
 export function TopicsBoard({
@@ -33,6 +34,7 @@ export function TopicsBoard({
   minutesDetail,
   projected = false,
   onProjectedChange,
+  heading = "Match breakdown",
 }: TopicsBoardProps) {
   const [openIds, setOpenIds] = useState<Set<string>>(() => new Set(topics.length ? [topics[0].id] : []));
   const allOpen = openIds.size === topics.length;
@@ -54,7 +56,7 @@ export function TopicsBoard({
     <div className="board">
       <div className="board__toolbar">
         <h2 className="board__heading">
-          Match breakdown
+          {heading}
           {minutes ? (
             <span className="board__minutes" title={minutesDetail ? `Played ${minutesDetail} min` : undefined}>
               {projected ? "Proj. 90'" : `${minutes}'`}
