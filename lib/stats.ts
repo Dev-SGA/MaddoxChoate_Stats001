@@ -8,6 +8,32 @@ export type MatchVideo = {
 /** Successful back-to-goal duels where the striker held the ball up. */
 export type BackToGoalDuels = {
   heldOff: number;
+  /** Detailed breakdown (Fest matches): all duels, split into won (heldOff), neutral and lost. */
+  total?: number;
+  neutral?: number;
+  lost?: number;
+  /** Duels that led to a vertical pass / key pass. */
+  verticalPasses?: number;
+  keyPasses?: number;
+  videoLink?: string;
+};
+
+/** "Ações ofensivas" — passing and 1v1 duels in one card. */
+export type OffensiveActions = {
+  passes: {
+    completed: number;
+    incomplete: number;
+    finalThirdCompleted: number;
+    finalThirdIncomplete: number;
+    videoLink?: string;
+  };
+  duels1v1: {
+    won: number;
+    lost: number;
+    /** 1v1 duels that generated a shot. */
+    shots: number;
+    videoLink?: string;
+  };
   videoLink?: string;
 };
 
@@ -75,12 +101,18 @@ export type MatchStats = {
   label: string;
   shortLabel: string;
   logo?: string;
+  /** Tournament the match belongs to, e.g. "Fest" — grouped and highlighted in the switcher. */
+  event?: string;
+  minutesPlayed?: number;
+  /** How the minutes were played, e.g. "45 + 33". */
+  minutesDetail?: string;
   backToGoalDuels?: BackToGoalDuels | null;
   backToGoalPlay?: BackToGoalPlay | null;
   oneVoneFinishing?: OneVoneFinishing | null;
   duels1v1?: Duels1v1 | null;
   runsInBehind?: RunsInBehind | null;
   passing?: Passing | null;
+  offensiveActions?: OffensiveActions | null;
   finishing?: Finishing | null;
   videos?: MatchVideo[];
 };
@@ -110,9 +142,18 @@ export type GameStats = {
   duels1v1?: Duels1v1 | null;
   runsInBehind?: RunsInBehind | null;
   passing?: Passing | null;
+  offensiveActions?: OffensiveActions | null;
   finishing?: Finishing | null;
   videos?: MatchVideo[];
 };
+
+/** "78' played (45 + 33)" — empty when the match has no minutes recorded. */
+export function minutesLabel(match: Pick<MatchStats, "minutesPlayed" | "minutesDetail">): string {
+  if (match.minutesPlayed == null) return "";
+  const detail =
+    match.minutesDetail && match.minutesDetail !== String(match.minutesPlayed) ? ` (${match.minutesDetail})` : "";
+  return `${match.minutesPlayed}' played${detail}`;
+}
 
 export function clipUrl(videos: MatchVideo[] | undefined, ...aliases: string[]): string | undefined {
   if (!videos?.length) return undefined;
@@ -135,7 +176,7 @@ export function toGameStats(report: StatsReport, match: MatchStats): GameStats {
   return {
     meta: {
       ...report.meta,
-      subtitle: match.label,
+      subtitle: [match.event, match.label, minutesLabel(match)].filter(Boolean).join(" · "),
       fileSlug: `${report.meta.session}-${match.id}`,
     },
     player: report.player,
@@ -146,6 +187,7 @@ export function toGameStats(report: StatsReport, match: MatchStats): GameStats {
     duels1v1: match.duels1v1 ?? null,
     runsInBehind: match.runsInBehind ?? null,
     passing: match.passing ?? null,
+    offensiveActions: match.offensiveActions ?? null,
     finishing: match.finishing ?? null,
     videos: match.videos,
   };

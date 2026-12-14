@@ -60,7 +60,11 @@ function StatTiles({
   return (
     <ul
       className={`spdf-stats${tier ? ` spdf-stats--${tier}` : ""}`}
-      style={tier === "rest" ? { gridTemplateColumns: `repeat(${Math.min(Math.max(items.length, 1), 3)}, minmax(0, 1fr))` } : undefined}
+      style={
+        tier === "rest"
+          ? { gridTemplateColumns: `repeat(${Math.min(Math.max(items.length, 1), 3)}, minmax(0, 1fr))` }
+          : undefined
+      }
     >
       {items.map((item) => (
         <li key={item.label} className={`spdf-stat${item.tone ? ` spdf-stat--${item.tone}` : ""}`}>
@@ -181,8 +185,18 @@ export function StatsGamePdfSheet({
   clubLogoUrl,
   opponentLogoUrl,
 }: StatsGamePdfSheetProps) {
-  const { player, meta, backToGoalDuels, backToGoalPlay, oneVoneFinishing, duels1v1, runsInBehind, passing, finishing } =
-    stats;
+  const {
+    player,
+    meta,
+    backToGoalDuels,
+    backToGoalPlay,
+    oneVoneFinishing,
+    duels1v1,
+    runsInBehind,
+    passing,
+    offensiveActions,
+    finishing,
+  } = stats;
 
   const sections: React.ReactNode[] = [];
 
@@ -223,6 +237,43 @@ export function StatsGamePdfSheet({
         }
       />,
     );
+  } else if (backToGoalDuels?.total != null) {
+    const { total, heldOff: won } = backToGoalDuels;
+    const neutral = backToGoalDuels.neutral ?? 0;
+    const lost = backToGoalDuels.lost ?? 0;
+    const generated = (backToGoalDuels.verticalPasses ?? 0) + (backToGoalDuels.keyPasses ?? 0);
+    sections.push(
+      <Section
+        key="back-to-goal-duels"
+        phase="hold-up-play"
+        title="Back-to-Goal Duels"
+        value={total}
+        unit="Back-to-goal duels"
+        playHref={linkOf(backToGoalDuels)}
+        playIconUrl={playIconUrl}
+        aside={
+          <StatTiles
+            playIconUrl={playIconUrl}
+            items={[
+              { label: "Won", value: won, tone: "green" },
+              { label: "Neutral", value: neutral, tone: "grey" },
+              { label: "Lost", value: lost, tone: "amber" },
+            ]}
+          />
+        }
+        footer={
+          <RateBar
+            label="Led to a vertical / key pass"
+            value={pct(generated, total)}
+            note={`${formatCount(generated)} of ${formatCount(total)} duels · ${formatCount(backToGoalDuels.verticalPasses ?? 0)} vertical, ${formatCount(backToGoalDuels.keyPasses ?? 0)} key`}
+            segments={[
+              { value: generated, tone: "blue" },
+              { value: Math.max(total - generated, 0), tone: "grey" },
+            ]}
+          />
+        }
+      />,
+    );
   } else if (backToGoalDuels) {
     sections.push(
       <Section
@@ -248,8 +299,8 @@ export function StatsGamePdfSheet({
     const goals = finishing.goals ?? 0;
     const woodwork = finishing.woodwork ?? 0;
     const restTiles = [
+      ...(finishing.woodwork != null ? [{ label: "Woodwork", value: woodwork, tone: "blue" as Tone }] : []),
       { label: "Blocked", value: finishing.blocked, tone: "grey" as Tone },
-      ...(woodwork > 0 ? [{ label: "Woodwork", value: woodwork, tone: "blue" as Tone }] : []),
       { label: "Goal", value: goals, tone: goals > 0 ? ("gold" as Tone) : ("grey" as Tone) },
     ];
     sections.push(
@@ -359,6 +410,53 @@ export function StatsGamePdfSheet({
         }
       />,
     );
+  } else if (offensiveActions) {
+    const { passes, duels1v1: duels } = offensiveActions;
+    const passTotal = passes.completed + passes.incomplete;
+    const finalThirdTotal = passes.finalThirdCompleted + passes.finalThirdIncomplete;
+    sections.push(
+      <Section
+        key="offensive-actions"
+        phase="attacking"
+        title="Offensive Actions"
+        value={passTotal}
+        unit="Passes"
+        playHref={linkOf(passes) ?? linkOf(offensiveActions)}
+        playIconUrl={playIconUrl}
+        aside={
+          <StatTiles
+            playIconUrl={playIconUrl}
+            items={[
+              { label: "Accurate", value: passes.completed, tone: "green" },
+              { label: "Inaccurate", value: passes.incomplete, tone: "amber" },
+              { label: "Final Third ✓", value: passes.finalThirdCompleted, tone: "green" },
+              { label: "Final Third ✗", value: passes.finalThirdIncomplete, tone: "amber" },
+            ]}
+          />
+        }
+        footer={
+          <>
+            <RateBar
+              label="Final-third accuracy"
+              value={pct(passes.finalThirdCompleted, finalThirdTotal)}
+              note={`${formatCount(passes.finalThirdCompleted)} of ${formatCount(finalThirdTotal)} final-third passes · ${formatCount(passes.completed)} of ${formatCount(passTotal)} overall`}
+              segments={[
+                { value: passes.finalThirdCompleted, tone: "green" },
+                { value: passes.finalThirdIncomplete, tone: "amber" },
+              ]}
+            />
+            <StatTiles
+              playIconUrl={playIconUrl}
+              items={[
+                { label: "1v1 Won", value: duels.won, tone: "green", href: linkOf(duels) },
+                { label: "1v1 Lost", value: duels.lost, tone: "amber" },
+                { label: "1v1 → Shot", value: duels.shots, tone: "blue" },
+              ]}
+            />
+          </>
+        }
+      />,
+    );
   }
 
   /* Slot 4 — full-width strip at the bottom. */
@@ -450,7 +548,14 @@ export function StatsGamePdfSheet({
     );
   }
 
-  const gridClass = sections.length === 3 ? " spdf-grid--three" : sections.length === 4 ? " spdf-grid--four" : "";
+  const gridClass =
+    sections.length === 3 && finishing
+      ? " spdf-grid--featured"
+      : sections.length === 3
+        ? " spdf-grid--three"
+        : sections.length === 4
+          ? " spdf-grid--four"
+          : "";
 
   return (
     <article className="stats-pdf" aria-hidden="true">

@@ -106,6 +106,117 @@
         "blocked": 1,
         "videoLink": "https://drive.google.com/file/d/1b_y6lDbaKqv7ty4Eni8YPWr84D6QSP2G/view?usp=drive_link"
       }
+    },
+    {
+      "id": "chicago-fire",
+      "label": "vs Chicago Fire",
+      "shortLabel": "Chicago Fire",
+      "event": "Fest",
+      "minutesPlayed": 78,
+      "minutesDetail": "45 + 33",
+      "backToGoalDuels": {
+        "heldOff": 3,
+        "total": 7,
+        "neutral": 3,
+        "lost": 1,
+        "verticalPasses": 0,
+        "keyPasses": 0
+      },
+      "offensiveActions": {
+        "passes": {
+          "completed": 3,
+          "incomplete": 6,
+          "finalThirdCompleted": 0,
+          "finalThirdIncomplete": 2
+        },
+        "duels1v1": {
+          "won": 2,
+          "lost": 1,
+          "shots": 1
+        }
+      },
+      "finishing": {
+        "shots": 2,
+        "onTarget": 0,
+        "goals": 0,
+        "offTarget": 0,
+        "blocked": 2,
+        "woodwork": 0
+      }
+    },
+    {
+      "id": "cf-montreal",
+      "label": "vs CF Montréal",
+      "shortLabel": "CF Montréal",
+      "event": "Fest",
+      "minutesPlayed": 90,
+      "minutesDetail": "90",
+      "backToGoalDuels": {
+        "heldOff": 7,
+        "total": 15,
+        "neutral": 0,
+        "lost": 8,
+        "verticalPasses": 5,
+        "keyPasses": 0
+      },
+      "offensiveActions": {
+        "passes": {
+          "completed": 3,
+          "incomplete": 8,
+          "finalThirdCompleted": 2,
+          "finalThirdIncomplete": 3
+        },
+        "duels1v1": {
+          "won": 2,
+          "lost": 0,
+          "shots": 1
+        }
+      },
+      "finishing": {
+        "shots": 3,
+        "onTarget": 1,
+        "goals": 0,
+        "offTarget": 2,
+        "blocked": 0,
+        "woodwork": 0
+      }
+    },
+    {
+      "id": "portland-timbers",
+      "label": "vs Portland Timbers",
+      "shortLabel": "Portland Timbers",
+      "event": "Fest",
+      "minutesPlayed": 56,
+      "minutesDetail": "45 + 11",
+      "backToGoalDuels": {
+        "heldOff": 3,
+        "total": 4,
+        "neutral": 0,
+        "lost": 1,
+        "verticalPasses": 1,
+        "keyPasses": 0
+      },
+      "offensiveActions": {
+        "passes": {
+          "completed": 11,
+          "incomplete": 5,
+          "finalThirdCompleted": 3,
+          "finalThirdIncomplete": 3
+        },
+        "duels1v1": {
+          "won": 2,
+          "lost": 0,
+          "shots": 1
+        }
+      },
+      "finishing": {
+        "shots": 1,
+        "onTarget": 0,
+        "goals": 0,
+        "offTarget": 1,
+        "blocked": 0,
+        "woodwork": 0
+      }
     }
   ]
 }

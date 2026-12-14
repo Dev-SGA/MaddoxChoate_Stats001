@@ -10,7 +10,7 @@ import { SgaCornerBrand } from "@/components/SgaCornerBrand";
 import { ProgressView } from "@/components/ProgressView";
 import { TopicsBoard, type Topic } from "@/components/TopicsBoard";
 import { BRAND } from "@/lib/brand";
-import { formatCount, toGameStats, type MatchStats, type StatsReport } from "@/lib/stats";
+import { formatCount, minutesLabel, toGameStats, type MatchStats, type StatsReport } from "@/lib/stats";
 
 type GameStatsReportProps = {
   report: StatsReport;
@@ -192,6 +192,27 @@ function MatchSwitcher({
   onChange: (id: string) => void;
 }) {
   const index = matches.findIndex((match) => match.id === activeId);
+  const groups = matches.reduce<{ event?: string; items: MatchStats[] }[]>((acc, match) => {
+    const last = acc[acc.length - 1];
+    if (last && match.event && last.event === match.event) last.items.push(match);
+    else acc.push({ event: match.event, items: [match] });
+    return acc;
+  }, []);
+  const renderPill = (match: MatchStats) => (
+    <button
+      key={match.id}
+      type="button"
+      className={`match-nav__pill${match.id === activeId ? " is-active" : ""}`}
+      aria-pressed={match.id === activeId}
+      onClick={() => onChange(match.id)}
+    >
+      {match.logo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={match.logo} alt="" className="club-logo club-logo--pill" />
+      ) : null}
+      {match.shortLabel}
+    </button>
+  );
 
   return (
     <div className="match-nav">
@@ -206,21 +227,21 @@ function MatchSwitcher({
           <span aria-hidden="true">‹</span>
         </button>
         <div className="match-nav__pills">
-          {matches.map((match) => (
-            <button
-              key={match.id}
-              type="button"
-              className={`match-nav__pill${match.id === activeId ? " is-active" : ""}`}
-              aria-pressed={match.id === activeId}
-              onClick={() => onChange(match.id)}
-            >
-              {match.logo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={match.logo} alt="" className="club-logo club-logo--pill" />
-              ) : null}
-              {match.shortLabel}
-            </button>
-          ))}
+          {groups.map((group) =>
+            group.event ? (
+              <span
+                key={group.items[0].id}
+                className="match-nav__event"
+                role="group"
+                aria-label={`${group.event} matches`}
+              >
+                <span className="match-nav__event-tag">{group.event}</span>
+                {group.items.map(renderPill)}
+              </span>
+            ) : (
+              group.items.map(renderPill)
+            ),
+          )}
         </div>
         <button
           type="button"
@@ -247,10 +268,54 @@ function oneVoneCaption({ duelsWon, total }: { duelsWon: number; total?: number 
 }
 
 function buildTopics(match: MatchStats): Topic[] {
-  const { backToGoalDuels, backToGoalPlay, oneVoneFinishing, duels1v1, runsInBehind, passing, finishing } = match;
+  const {
+    backToGoalDuels,
+    backToGoalPlay,
+    oneVoneFinishing,
+    duels1v1,
+    runsInBehind,
+    passing,
+    offensiveActions,
+    finishing,
+  } = match;
   const topics: Topic[] = [];
 
-  if (backToGoalDuels) {
+  if (backToGoalDuels?.total != null) {
+    const { total, heldOff: won } = backToGoalDuels;
+    const neutral = backToGoalDuels.neutral ?? 0;
+    const lost = backToGoalDuels.lost ?? 0;
+    const vertical = backToGoalDuels.verticalPasses ?? 0;
+    const key = backToGoalDuels.keyPasses ?? 0;
+    topics.push({
+      id: "back-to-goal-duels",
+      title: "Back-to-Goal Duels",
+      phase: "hold-up-play",
+      content: (
+        <StatGrid>
+          <HeroCard
+            title="Back-to-goal duels"
+            value={total}
+            caption="Duels contested playing with his back to goal"
+            href={linkOf(backToGoalDuels)}
+          />
+          <OutcomeMeter
+            title="Duel outcome"
+            headline={`${formatCount(won)} of ${formatCount(total)} won · ${percent(won, total)}%`}
+            segments={[
+              { label: "Won", value: won, tone: "positive" },
+              { label: "Neutral", value: neutral, tone: "muted" },
+              { label: "Lost", value: lost, tone: "warn" },
+            ]}
+          />
+          <MiniCard
+            title="Led to a vertical / key pass"
+            value={vertical + key}
+            note={`${formatCount(vertical)} vertical · ${formatCount(key)} key ${key === 1 ? "pass" : "passes"}`}
+          />
+        </StatGrid>
+      ),
+    });
+  } else if (backToGoalDuels) {
     topics.push({
       id: "back-to-goal-duels",
       title: "Back-to-Goal Duels",
@@ -408,6 +473,63 @@ function buildTopics(match: MatchStats): Topic[] {
     });
   }
 
+  if (offensiveActions) {
+    const { passes, duels1v1: duels } = offensiveActions;
+    const passTotal = passes.completed + passes.incomplete;
+    const finalThirdTotal = passes.finalThirdCompleted + passes.finalThirdIncomplete;
+    const duelTotal = duels.won + duels.lost;
+    topics.push({
+      id: "offensive-actions",
+      title: "Offensive Actions",
+      phase: "attacking",
+      content: (
+        <StatGrid>
+          <StatCol>
+            <HeroCard
+              title="Passes"
+              value={passTotal}
+              caption="All passes attempted"
+              href={linkOf(passes) ?? linkOf(offensiveActions)}
+            />
+            <OutcomeMeter
+              title="Pass accuracy"
+              headline={`${formatCount(passes.completed)} of ${formatCount(passTotal)} · ${percent(passes.completed, passTotal)}%`}
+              segments={[
+                { label: "Accurate", value: passes.completed, tone: "positive" },
+                { label: "Inaccurate", value: passes.incomplete, tone: "warn" },
+              ]}
+            />
+            <OutcomeMeter
+              title="Final-third passes"
+              headline={`${formatCount(passes.finalThirdCompleted)} of ${formatCount(finalThirdTotal)} · ${percent(passes.finalThirdCompleted, finalThirdTotal)}%`}
+              segments={[
+                { label: "Accurate", value: passes.finalThirdCompleted, tone: "positive" },
+                { label: "Inaccurate", value: passes.finalThirdIncomplete, tone: "warn" },
+              ]}
+            />
+          </StatCol>
+          <StatCol>
+            <HeroCard
+              title="1v1 duels"
+              value={duelTotal}
+              caption="1v1 situations attacking a defender"
+              href={linkOf(duels)}
+            />
+            <OutcomeMeter
+              title="1v1 outcome"
+              headline={`${formatCount(duels.won)} of ${formatCount(duelTotal)} · ${percent(duels.won, duelTotal)}%`}
+              segments={[
+                { label: "Won", value: duels.won, tone: "positive" },
+                { label: "Lost", value: duels.lost, tone: "warn" },
+              ]}
+            />
+            <MiniCard title="1v1 → shot" value={duels.shots} note="Duels that generated a shot" />
+          </StatCol>
+        </StatGrid>
+      ),
+    });
+  }
+
   if (oneVoneFinishing) {
     topics.push({
       id: "one-v-one-finishing",
@@ -454,11 +576,11 @@ function buildTopics(match: MatchStats): Topic[] {
     const segments: Segment[] = [
       { label: "On target", value: finishing.onTarget, tone: "positive" },
       { label: "Off target", value: finishing.offTarget, tone: "warn" },
+      ...(finishing.woodwork != null
+        ? [{ label: "Woodwork", value: finishing.woodwork, tone: "accent" as BarTone }]
+        : []),
       { label: "Blocked", value: finishing.blocked, tone: "muted" },
     ];
-    if (finishing.woodwork && finishing.woodwork > 0) {
-      segments.push({ label: "Woodwork", value: finishing.woodwork, tone: "accent" });
-    }
     const goals = finishing.goals ?? 0;
 
     topics.push({
@@ -515,6 +637,7 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
     duels1v1: match.duels1v1,
     runsInBehind: match.runsInBehind,
     passing: match.passing,
+    offensiveActions: match.offensiveActions,
     finishing: match.finishing,
   })) {
     if (group?.videoLink) videoLinks[key] = group.videoLink;
@@ -535,18 +658,15 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={match.logo} alt="" className="club-logo club-logo--meta" />
               ) : null}
-              {tab === "progress" ? "Progress across matches" : match.label}
+              {tab === "progress"
+                ? "Progress across matches"
+                : [match.label, minutesLabel(match)].filter(Boolean).join(" · ")}
             </p>
           </div>
         </header>
 
         <div className="report-grid">
-          <AthleteProfileCard
-            name={player.name}
-            club={player.club}
-            clubLogo={player.clubLogo}
-            photoSrc={player.photo}
-          >
+          <AthleteProfileCard name={player.name} club={player.club} clubLogo={player.clubLogo} photoSrc={player.photo}>
             <ExportPdfButton stats={exportStats} />
           </AthleteProfileCard>
 
