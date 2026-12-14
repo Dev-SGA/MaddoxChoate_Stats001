@@ -44,6 +44,10 @@ function PdfPlayTarget({ href, children }: { href?: string; children: React.Reac
   );
 }
 
+function clipOf(url: string | undefined): string | undefined {
+  return url?.trim() || undefined;
+}
+
 function linkOf(group: { videoLink?: string } | null | undefined): string | undefined {
   const trimmed = group?.videoLink?.trim() ?? "";
   return trimmed || undefined;
@@ -287,9 +291,14 @@ export function StatsGamePdfSheet({
       const key = backToGoalDuels.keyPasses ?? 0;
       const generated = vertical + key;
       const segments: ChartSegment[] = [
-        { label: "Won", value: backToGoalDuels.heldOff, tone: "green" },
-        { label: "Neutral", value: backToGoalDuels.neutral ?? 0, tone: "grey" },
-        { label: "Lost", value: backToGoalDuels.lost ?? 0, tone: "amber" },
+        { label: "Won", value: backToGoalDuels.heldOff, tone: "green", href: clipOf(backToGoalDuels.wonVideoLink) },
+        {
+          label: "Neutral",
+          value: backToGoalDuels.neutral ?? 0,
+          tone: "grey",
+          href: clipOf(backToGoalDuels.neutralVideoLink),
+        },
+        { label: "Lost", value: backToGoalDuels.lost ?? 0, tone: "amber", href: clipOf(backToGoalDuels.lostVideoLink) },
       ];
       sections.push(
         <ChartColumn
@@ -302,7 +311,7 @@ export function StatsGamePdfSheet({
           <div className="spdf-col__chart">
             <Donut segments={segments} size={150} center={formatCount(total)} caption="duels" />
           </div>
-          <LegendBars segments={segments} total={total} />
+          <LegendBars segments={segments} total={total} playIconUrl={playIconUrl} />
           <SubHead>Led to a vertical / key pass</SubHead>
           <Funnel
             steps={[
@@ -330,7 +339,10 @@ export function StatsGamePdfSheet({
           <SubHead>Passing</SubHead>
           <SplitBar label="All passes" good={passes.completed} bad={passes.incomplete} />
           <SplitBar label="Final third" good={passes.finalThirdCompleted} bad={passes.finalThirdIncomplete} />
-          <SubHead>1v1 duels</SubHead>
+          <SubHead>
+            1v1 duels
+            <PdfPlay href={linkOf(duels)} playIconUrl={playIconUrl} />
+          </SubHead>
           <Funnel
             steps={[
               { label: "1v1", value: duels.won + duels.lost, tone: "navy" },

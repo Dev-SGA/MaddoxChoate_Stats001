@@ -18,7 +18,7 @@ function pct(value: number, total: number): number {
   return total > 0 ? Math.round((value / total) * 100) : 0;
 }
 
-export type ChartSegment = { label: string; value: number; tone: ChartTone };
+export type ChartSegment = { label: string; value: number; tone: ChartTone; href?: string };
 
 /** Ring chart with a headline number in the middle. */
 export function Donut({
@@ -77,14 +77,38 @@ export function Donut({
 }
 
 /** Legend with value, share and a thin proportional bar per row. */
-export function LegendBars({ segments, total }: { segments: ChartSegment[]; total?: number }) {
+export function LegendBars({
+  segments,
+  total,
+  playIconUrl,
+}: {
+  segments: ChartSegment[];
+  total?: number;
+  /** When set, segments with an href get a clickable play icon (kept as a link in the PDF). */
+  playIconUrl?: string;
+}) {
   const sum = total ?? segments.reduce((acc, segment) => acc + segment.value, 0);
   return (
     <ul className="pchart-legend">
       {segments.map((segment) => (
         <li key={segment.label} className="pchart-legend__row">
           <span className="pchart-legend__dot" style={{ background: CHART_COLOR[segment.tone] }} />
-          <span className="pchart-legend__label">{segment.label}</span>
+          <span className="pchart-legend__label">
+            {segment.label}
+            {segment.href && playIconUrl ? (
+              <a
+                className="pchart-play"
+                href={segment.href}
+                data-pdf-link={segment.href}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open video: ${segment.label}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={playIconUrl} alt="" width={11} height={11} />
+              </a>
+            ) : null}
+          </span>
           <span className="pchart-legend__value">{formatCount(segment.value)}</span>
           <span className="pchart-legend__pct">{pct(segment.value, sum)}%</span>
           <span className="pchart-legend__track">

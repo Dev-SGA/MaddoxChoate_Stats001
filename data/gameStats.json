@@ -121,7 +121,10 @@
         "neutral": 3,
         "lost": 1,
         "verticalPasses": 0,
-        "keyPasses": 0
+        "keyPasses": 0,
+        "wonVideoLink": "https://drive.google.com/file/d/1r_sEKVTeEV3m121_eXl8B-LD5PcpNHwZ/view?usp=drive_link",
+        "neutralVideoLink": "https://drive.google.com/file/d/18YY1iiRYtJQDmOr6dzBSsF20WdndY5bu/view?usp=drive_link",
+        "lostVideoLink": "https://drive.google.com/file/d/1Ai2FqGqa5eBduWmOH6h60Nn89jz1APko/view?usp=drive_link"
       },
       "offensiveActions": {
         "passes": {
@@ -133,14 +136,16 @@
         "duels1v1": {
           "won": 2,
           "lost": 1,
-          "shots": 1
+          "shots": 1,
+          "videoLink": "https://drive.google.com/file/d/1dr1xKlgytO9eyetZ4MY3y9ohFnsz4XLx/view?usp=drive_link"
         }
       },
       "finishing": {
         "shots": 2,
         "onTarget": 0,
         "goals": 0,
-        "offTarget": 2
+        "offTarget": 2,
+        "videoLink": "https://drive.google.com/file/d/1tlsb1tzjv4T3bJxdeqiCjJGRUY_mhieT/view?usp=drive_link"
       }
     },
     {
@@ -157,7 +162,9 @@
         "neutral": 0,
         "lost": 8,
         "verticalPasses": 5,
-        "keyPasses": 0
+        "keyPasses": 0,
+        "wonVideoLink": "https://drive.google.com/file/d/1-QtDYJ0wE42Br9Y9ucPIgZJZhSdnS9bS/view?usp=drive_link",
+        "lostVideoLink": "https://drive.google.com/file/d/1ER5uKH9p0wr4Gs_jCNqDgS9Kjw6TcyPH/view?usp=drive_link"
       },
       "offensiveActions": {
         "passes": {
@@ -169,14 +176,16 @@
         "duels1v1": {
           "won": 2,
           "lost": 0,
-          "shots": 1
+          "shots": 1,
+          "videoLink": "https://drive.google.com/file/d/1lEAjm44K_1gdoQqpwLT_4oHoAmETa1ft/view?usp=drive_link"
         }
       },
       "finishing": {
         "shots": 3,
         "onTarget": 1,
         "goals": 0,
-        "offTarget": 2
+        "offTarget": 2,
+        "videoLink": "https://drive.google.com/file/d/1IEB6p4SmpkP-_-iLUxuhk2Lx5PvNlWVS/view?usp=drive_link"
       }
     },
     {
@@ -193,7 +202,9 @@
         "neutral": 0,
         "lost": 1,
         "verticalPasses": 1,
-        "keyPasses": 0
+        "keyPasses": 0,
+        "wonVideoLink": "https://drive.google.com/file/d/18NPn8Vq6QBUMfKSyJfy7LjoKcRi1QPPq/view?usp=drive_link",
+        "lostVideoLink": "https://drive.google.com/file/d/1Uj-Cp5at1B0f9uI-TCakr57Mug0jkYB-/view?usp=drive_link"
       },
       "offensiveActions": {
         "passes": {
@@ -205,14 +216,16 @@
         "duels1v1": {
           "won": 2,
           "lost": 0,
-          "shots": 1
+          "shots": 1,
+          "videoLink": "https://drive.google.com/file/d/1g91UB-duQL3P_OM-hPyu8uZLKZXtYVxn/view?usp=drive_link"
         }
       },
       "finishing": {
         "shots": 1,
         "onTarget": 0,
         "goals": 0,
-        "offTarget": 1
+        "offTarget": 1,
+        "videoLink": "https://drive.google.com/file/d/1zJDKLenv48EOodo0W-TWPeD-VxgMpyia/view?usp=drive_link"
       }
     }
   ]

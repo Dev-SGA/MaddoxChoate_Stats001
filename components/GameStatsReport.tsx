@@ -306,6 +306,10 @@ function linkOf(group: { videoLink?: string } | null | undefined): string | unde
   return trimmed || undefined;
 }
 
+function clip(url: string | undefined): string | undefined {
+  return url?.trim() || undefined;
+}
+
 function oneVoneCaption({ duelsWon, total }: { duelsWon: number; total?: number }): string {
   if (total == null) return "Duels won that created a shooting chance";
   return duelsWon === 0 ? `${total} 1v1 duels, none won` : `${duelsWon} of ${total} 1v1 duels won`;
@@ -346,9 +350,9 @@ function buildTopics(match: MatchStats): Topic[] {
             title="Duel outcome"
             headline={`${formatCount(won)} of ${formatCount(total)} won · ${percent(won, total)}%`}
             segments={[
-              { label: "Won", value: won, tone: "positive" },
-              { label: "Neutral", value: neutral, tone: "muted" },
-              { label: "Lost", value: lost, tone: "warn" },
+              { label: "Won", value: won, tone: "positive", href: clip(backToGoalDuels.wonVideoLink) },
+              { label: "Neutral", value: neutral, tone: "muted", href: clip(backToGoalDuels.neutralVideoLink) },
+              { label: "Lost", value: lost, tone: "warn", href: clip(backToGoalDuels.lostVideoLink) },
             ]}
           />
           <MiniCard

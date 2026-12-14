@@ -16,6 +16,10 @@ export type BackToGoalDuels = {
   verticalPasses?: number;
   keyPasses?: number;
   videoLink?: string;
+  /** Clips per duel outcome. */
+  wonVideoLink?: string;
+  neutralVideoLink?: string;
+  lostVideoLink?: string;
 };
 
 /** "Ações ofensivas" — passing and 1v1 duels in one card. */

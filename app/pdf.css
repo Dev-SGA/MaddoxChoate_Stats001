@@ -1069,3 +1069,33 @@
 .spdf-col--finishing .pchart-donut__value {
   font-size: 42px;
 }
+
+.pchart-legend__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pchart-play {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  line-height: 0;
+}
+
+.pchart-play img {
+  display: block;
+  width: 11px;
+  height: 11px;
+}
+
+.spdf-col__subhead {
+  display: flex;
+  align-items: center;
+}
+
+.spdf-col__subhead .spdf-play,
+.spdf-col__subhead .spdf-play__icon {
+  width: 12px;
+  height: 12px;
+}
