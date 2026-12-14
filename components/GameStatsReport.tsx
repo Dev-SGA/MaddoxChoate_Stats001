@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AthleteProfileCard } from "@/components/AthleteProfileCard";
 import { ExportPdfButton } from "@/components/ExportPdfButton";
 import { ClipAnchor, ClipLegendLabel, ClipMetricTitle } from "@/components/ClipUi";
+import { ClipPicker } from "@/components/ClipPicker";
 import { VideoLinksProvider } from "@/components/VideoLinksContext";
 import { SgaBrand } from "@/components/SgaBrand";
 import { SgaCornerBrand } from "@/components/SgaCornerBrand";
@@ -788,6 +789,7 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
                     </span>
                   </div>
                   <TopicsBoard key="fest" topics={topics} heading="Fest breakdown" />
+                  <ClipPicker matches={festMatches} eyebrow="Fest clips" />
                 </>
               ) : (
                 <>

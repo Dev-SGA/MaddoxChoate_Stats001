@@ -45,12 +45,13 @@ function PdfPlayTarget({ href, children }: { href?: string; children: React.Reac
 }
 
 function clipOf(url: string | undefined): string | undefined {
-  return url?.trim() || undefined;
+  const trimmed = url?.trim() ?? "";
+  return trimmed.startsWith("http") ? trimmed : undefined;
 }
 
 function linkOf(group: { videoLink?: string } | null | undefined): string | undefined {
-  const trimmed = group?.videoLink?.trim() ?? "";
-  return trimmed || undefined;
+  // Combined views (Fest) carry picker links, which mean nothing in a PDF.
+  return clipOf(group?.videoLink);
 }
 
 function StatTiles({

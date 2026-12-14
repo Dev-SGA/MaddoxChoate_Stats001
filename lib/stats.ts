@@ -195,7 +195,43 @@ export function projectedMatch(match: MatchStats, targetMinutes = 90): MatchStat
   };
 }
 
-function sumNumbers<T>(values: T[]): T {
+/** Combined views point their play icons here; the clip picker then lists each match's clip. */
+export const GROUP_CLIP_PREFIX = "#match-clip:";
+
+export function isGroupClipHref(href: string | undefined): boolean {
+  return href?.startsWith(GROUP_CLIP_PREFIX) ?? false;
+}
+
+const CLIP_LABELS: Record<string, string> = {
+  "backToGoalDuels.videoLink": "Back-to-goal duels",
+  "backToGoalDuels.wonVideoLink": "Back-to-goal duels · Won",
+  "backToGoalDuels.neutralVideoLink": "Back-to-goal duels · Neutral",
+  "backToGoalDuels.lostVideoLink": "Back-to-goal duels · Lost",
+  "offensiveActions.videoLink": "Offensive actions",
+  "offensiveActions.passes.videoLink": "Passes",
+  "offensiveActions.duels1v1.videoLink": "1v1 duels",
+  "finishing.videoLink": "Shots",
+};
+
+function valueAt(source: unknown, path: string): unknown {
+  return path.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown> | null)?.[key], source);
+}
+
+export type GroupClipChoice = { id: string; label: string; logo?: string; minutes?: number; url: string };
+
+/** Matches that have a clip for the field named in a combined-view href, in match order. */
+export function groupClipChoices(matches: MatchStats[], href: string): { label: string; choices: GroupClipChoice[] } {
+  const path = href.slice(GROUP_CLIP_PREFIX.length);
+  const choices = matches.flatMap((match) => {
+    const url = valueAt(match, path);
+    return typeof url === "string" && url.trim()
+      ? [{ id: match.id, label: match.label, logo: match.logo, minutes: match.minutes, url: url.trim() }]
+      : [];
+  });
+  return { label: CLIP_LABELS[path] ?? "Clips", choices };
+}
+
+function sumNumbers<T>(values: T[], path = ""): T {
   const present = values.filter((value) => value != null);
   if (present.length === 0) return values[0];
   const [first] = present;
@@ -205,15 +241,24 @@ function sumNumbers<T>(values: T[]): T {
   return Object.fromEntries(
     [...keys].map((key) => {
       const items = present.map((value) => (value as Record<string, unknown>)[key]);
-      // Video links belong to a single match — they are dropped from the combined view.
-      return [key, key.toLowerCase().includes("videolink") ? "" : sumNumbers(items)];
+      const keyPath = path ? `${path}.${key}` : key;
+      if (key.toLowerCase().includes("videolink")) {
+        // Each clip belongs to one match: the combined view links to a picker of those clips.
+        const any = items.some((item) => typeof item === "string" && item.trim());
+        return [key, any ? GROUP_CLIP_PREFIX + keyPath : ""];
+      }
+      return [key, sumNumbers(items, keyPath)];
     }),
   ) as T;
 }
 
 /** Raw totals across a group of matches (e.g. the Fest tournament) — no per-90 projection. */
 export function combinedMatch(matches: MatchStats[], id: string, label: string): MatchStats {
-  const pick = <K extends keyof MatchStats>(key: K) => sumNumbers(matches.map((match) => match[key]));
+  const pick = <K extends keyof MatchStats>(key: K) =>
+    sumNumbers(
+      matches.map((match) => match[key]),
+      key,
+    );
   return {
     id,
     label,
