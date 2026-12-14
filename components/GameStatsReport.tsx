@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AthleteProfileCard } from "@/components/AthleteProfileCard";
 import { ExportPdfButton } from "@/components/ExportPdfButton";
 import { ClipAnchor, ClipLegendLabel, ClipMetricTitle } from "@/components/ClipUi";
@@ -10,7 +10,7 @@ import { SgaCornerBrand } from "@/components/SgaCornerBrand";
 import { ProgressView } from "@/components/ProgressView";
 import { TopicsBoard, type Topic } from "@/components/TopicsBoard";
 import { BRAND } from "@/lib/brand";
-import { formatCount, minutesLabel, toGameStats, type MatchStats, type StatsReport } from "@/lib/stats";
+import { formatCount, projectedMatch, toGameStats, type MatchStats, type StatsReport } from "@/lib/stats";
 
 type GameStatsReportProps = {
   report: StatsReport;
@@ -191,7 +191,41 @@ function MatchSwitcher({
   activeId: string;
   onChange: (id: string) => void;
 }) {
-  const index = matches.findIndex((match) => match.id === activeId);
+  const pillsRef = useRef<HTMLDivElement>(null);
+  const [canScrollBack, setCanScrollBack] = useState(false);
+  const [canScrollForward, setCanScrollForward] = useState(false);
+
+  useEffect(() => {
+    const el = pillsRef.current;
+    if (!el) return;
+    const update = () => {
+      setCanScrollBack(el.scrollLeft > 1);
+      setCanScrollForward(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      el.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [matches.length]);
+
+  useEffect(() => {
+    const el = pillsRef.current;
+    const active = el?.querySelector<HTMLElement>(".match-nav__pill.is-active");
+    if (!el || !active) return;
+    const box = el.getBoundingClientRect();
+    const pill = active.getBoundingClientRect();
+    if (pill.left < box.left + 24) el.scrollBy({ left: pill.left - box.left - 24 });
+    else if (pill.right > box.right - 24) el.scrollBy({ left: pill.right - box.right + 24 });
+  }, [activeId]);
+
+  const scrollBy = (direction: number) => {
+    const el = pillsRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: "smooth" });
+  };
   const groups = matches.reduce<{ event?: string; items: MatchStats[] }[]>((acc, match) => {
     const last = acc[acc.length - 1];
     if (last && match.event && last.event === match.event) last.items.push(match);
@@ -220,13 +254,16 @@ function MatchSwitcher({
         <button
           type="button"
           className="match-nav__arrow"
-          onClick={() => onChange(matches[index - 1].id)}
-          disabled={index <= 0}
-          aria-label="Previous match"
+          onClick={() => scrollBy(-1)}
+          disabled={!canScrollBack}
+          aria-label="Scroll matches back"
         >
           <span aria-hidden="true">‹</span>
         </button>
-        <div className="match-nav__pills">
+        <div
+          className={`match-nav__pills${canScrollBack ? " can-back" : ""}${canScrollForward ? " can-forward" : ""}`}
+          ref={pillsRef}
+        >
           {groups.map((group) =>
             group.event ? (
               <span
@@ -246,9 +283,9 @@ function MatchSwitcher({
         <button
           type="button"
           className="match-nav__arrow"
-          onClick={() => onChange(matches[index + 1].id)}
-          disabled={index < 0 || index === matches.length - 1}
-          aria-label="Next match"
+          onClick={() => scrollBy(1)}
+          disabled={!canScrollForward}
+          aria-label="Scroll matches forward"
         >
           <span aria-hidden="true">›</span>
         </button>
@@ -626,8 +663,14 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
   const [tab, setTab] = useState<"match" | "progress">("match");
   const [matchId, setMatchId] = useState(matches[matches.length - 1]?.id ?? "");
   const match = matches.find((item) => item.id === matchId) ?? matches[0];
-  const exportStats = useMemo(() => toGameStats(report, match), [report, match]);
-  const topics = useMemo(() => buildTopics(match), [match]);
+  const [projected, setProjected] = useState(false);
+  useEffect(() => setProjected(Boolean(match.minutes && match.minutes < 90)), [match.id, match.minutes]);
+  const displayMatch = useMemo(
+    () => (match.minutes && match.minutes < 90 && projected ? projectedMatch(match) : match),
+    [match, projected],
+  );
+  const exportStats = useMemo(() => toGameStats(report, displayMatch), [report, displayMatch]);
+  const topics = useMemo(() => buildTopics(displayMatch), [displayMatch]);
 
   const videoLinks: Record<string, string> = {};
   for (const [key, group] of Object.entries({
@@ -658,9 +701,7 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={match.logo} alt="" className="club-logo club-logo--meta" />
               ) : null}
-              {tab === "progress"
-                ? "Progress across matches"
-                : [match.label, minutesLabel(match)].filter(Boolean).join(" · ")}
+              {tab === "progress" ? "Progress across matches" : match.label}
             </p>
           </div>
         </header>
@@ -696,7 +737,14 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
               ) : (
                 <>
                   <MatchSwitcher matches={matches} activeId={match.id} onChange={setMatchId} />
-                  <TopicsBoard key={match.id} topics={topics} />
+                  <TopicsBoard
+                    key={match.id}
+                    topics={topics}
+                    minutes={match.minutes}
+                    minutesDetail={match.minutesDetail}
+                    projected={projected}
+                    onProjectedChange={setProjected}
+                  />
                 </>
               )}
             </div>

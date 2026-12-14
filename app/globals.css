@@ -1851,3 +1851,93 @@ body::before {
 .match-nav__event .match-nav__pill:not(.is-active):hover {
   background: rgba(242, 193, 78, 0.12);
 }
+
+/* ---------- Match switcher: one scrollable row (Fest group included) ---------- */
+
+.match-nav__session {
+  flex: 1 1 auto;
+}
+
+.match-nav__session .match-nav__pills {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+  --fade-start: 0px;
+  --fade-end: 0px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent 100%);
+}
+
+.match-nav__session .match-nav__pills::-webkit-scrollbar {
+  display: none;
+}
+
+.match-nav__session .match-nav__pills.can-back {
+  --fade-start: 28px;
+}
+
+.match-nav__session .match-nav__pills.can-forward {
+  --fade-end: 28px;
+}
+
+.match-nav__session .match-nav__pill,
+.match-nav__session .match-nav__event,
+.match-nav__session .match-nav__event-tag {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.match-nav__session .match-nav__event {
+  flex-wrap: nowrap;
+}
+
+.match-nav__session .match-nav__arrow {
+  flex: 0 0 auto;
+}
+
+/* ---------- Minutes played / 90' projection ---------- */
+
+.board__heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.board__minutes {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--tone-accent);
+}
+
+.board__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.view-panel {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.match-nav {
+  min-width: 0;
+}
+
+.board__toolbar {
+  flex-wrap: wrap;
+}
+
+.board__heading,
+.season-mode .match-nav__pill {
+  white-space: nowrap;
+}
+
+.board__actions .season-mode {
+  flex-wrap: nowrap;
+}

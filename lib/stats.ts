@@ -103,7 +103,8 @@ export type MatchStats = {
   logo?: string;
   /** Tournament the match belongs to, e.g. "Fest" — grouped and highlighted in the switcher. */
   event?: string;
-  minutesPlayed?: number;
+  /** Minutes played, when shorter than a full match. */
+  minutes?: number;
   /** How the minutes were played, e.g. "45 + 33". */
   minutesDetail?: string;
   backToGoalDuels?: BackToGoalDuels | null;
@@ -115,6 +116,8 @@ export type MatchStats = {
   offensiveActions?: OffensiveActions | null;
   finishing?: Finishing | null;
   videos?: MatchVideo[];
+  /** Numbers projected to a full match from the minutes played. */
+  projected?: boolean;
 };
 
 export type StatsReport = {
@@ -147,12 +150,42 @@ export type GameStats = {
   videos?: MatchVideo[];
 };
 
-/** "78' played (45 + 33)" — empty when the match has no minutes recorded. */
-export function minutesLabel(match: Pick<MatchStats, "minutesPlayed" | "minutesDetail">): string {
-  if (match.minutesPlayed == null) return "";
-  const detail =
-    match.minutesDetail && match.minutesDetail !== String(match.minutesPlayed) ? ` (${match.minutesDetail})` : "";
-  return `${match.minutesPlayed}' played${detail}`;
+function scaleNumbers<T>(value: T, factor: number): T {
+  if (typeof value === "number") return Math.round(value * factor) as T;
+  if (Array.isArray(value) || value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, scaleNumbers(item, factor)]),
+  ) as T;
+}
+
+/** Match numbers projected to a full game, based on the minutes actually played. */
+export function projectedMatch(match: MatchStats, targetMinutes = 90): MatchStats {
+  const minutes = match.minutes ?? targetMinutes;
+  const factor = minutes > 0 ? targetMinutes / minutes : 1;
+  const duels = scaleNumbers(match.backToGoalDuels, factor);
+  const finishing = scaleNumbers(match.finishing, factor);
+  // Totals are re-summed from their rounded parts so the breakdowns still add up.
+  if (duels?.total != null) duels.total = duels.heldOff + (duels.neutral ?? 0) + (duels.lost ?? 0);
+  if (finishing) {
+    finishing.shots = finishing.onTarget + finishing.offTarget + finishing.blocked + (finishing.woodwork ?? 0);
+  }
+  return {
+    ...match,
+    backToGoalDuels: duels,
+    backToGoalPlay: scaleNumbers(match.backToGoalPlay, factor),
+    oneVoneFinishing: scaleNumbers(match.oneVoneFinishing, factor),
+    duels1v1: scaleNumbers(match.duels1v1, factor),
+    runsInBehind: scaleNumbers(match.runsInBehind, factor),
+    passing: scaleNumbers(match.passing, factor),
+    offensiveActions: scaleNumbers(match.offensiveActions, factor),
+    finishing,
+    projected: true,
+  };
+}
+
+function minutesNote(match: MatchStats): string {
+  if (!match.minutes || match.minutes >= 90) return "";
+  return match.projected ? `Proj. 90' (played ${match.minutes}')` : `${match.minutes}' played`;
 }
 
 export function clipUrl(videos: MatchVideo[] | undefined, ...aliases: string[]): string | undefined {
@@ -176,8 +209,8 @@ export function toGameStats(report: StatsReport, match: MatchStats): GameStats {
   return {
     meta: {
       ...report.meta,
-      subtitle: [match.event, match.label, minutesLabel(match)].filter(Boolean).join(" · "),
-      fileSlug: `${report.meta.session}-${match.id}`,
+      subtitle: [match.event, match.label, minutesNote(match)].filter(Boolean).join(" · "),
+      fileSlug: `${report.meta.session}-${match.id}${match.projected ? "-proj90" : ""}`,
     },
     player: report.player,
     opponentLogo: match.logo,

@@ -113,7 +113,7 @@
       "shortLabel": "Chicago Fire",
       "logo": "/clubs/chicago-fire.png",
       "event": "Fest",
-      "minutesPlayed": 78,
+      "minutes": 78,
       "minutesDetail": "45 + 33",
       "backToGoalDuels": {
         "heldOff": 3,
@@ -151,7 +151,7 @@
       "shortLabel": "CF Montréal",
       "logo": "/clubs/cf-montreal.png",
       "event": "Fest",
-      "minutesPlayed": 90,
+      "minutes": 90,
       "minutesDetail": "90",
       "backToGoalDuels": {
         "heldOff": 7,
@@ -189,7 +189,7 @@
       "shortLabel": "Portland Timbers",
       "logo": "/clubs/portland-timbers.png",
       "event": "Fest",
-      "minutesPlayed": 56,
+      "minutes": 56,
       "minutesDetail": "45 + 11",
       "backToGoalDuels": {
         "heldOff": 3,
