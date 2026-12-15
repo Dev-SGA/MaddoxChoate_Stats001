@@ -13,6 +13,7 @@
   --tone-accent: #5aa2e0;
   --tone-positive: #3fb56b;
   --tone-gold: #e0b13c;
+  --tone-fest: #9fdcff;
   --tone-negative: #e0616b;
   --tone-warn: #cf9c1a;
   --tone-muted: color-mix(in srgb, var(--sga-white) 26%, var(--sga-navy));
@@ -1822,10 +1823,10 @@ body::before {
   align-items: center;
   gap: 4px;
   padding: 2px 2px 2px 4px;
-  border: 1px solid rgba(242, 193, 78, 0.55);
+  border: 1px solid rgba(159, 220, 255, 0.55);
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(242, 193, 78, 0.16), rgba(242, 193, 78, 0.05));
-  box-shadow: 0 0 14px rgba(242, 193, 78, 0.18), inset 0 0 0 1px rgba(242, 193, 78, 0.08);
+  background: linear-gradient(90deg, rgba(159, 220, 255, 0.16), rgba(159, 220, 255, 0.05));
+  box-shadow: 0 0 14px rgba(159, 220, 255, 0.18), inset 0 0 0 1px rgba(159, 220, 255, 0.08);
 }
 
 .match-nav__event-tag {
@@ -1834,12 +1835,12 @@ body::before {
   gap: 4px;
   padding: 3px 8px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #f6d27a, #d9a52c);
+  background: linear-gradient(135deg, #bfe8ff, #7cc8f2);
   font-size: 9px;
   font-weight: 900;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #2a1d00;
+  color: #062033;
 }
 
 .match-nav__event-tag::before {
@@ -1849,7 +1850,7 @@ body::before {
 }
 
 .match-nav__event .match-nav__pill:not(.is-active):hover {
-  background: rgba(242, 193, 78, 0.12);
+  background: rgba(159, 220, 255, 0.12);
 }
 
 /* ---------- Match switcher: one scrollable row (Fest group included) ---------- */
@@ -1944,14 +1945,14 @@ body::before {
 /* ---------- Fest tab ---------- */
 
 .match-nav__pill--fest {
-  border-color: color-mix(in srgb, #e0a82e 45%, transparent);
-  color: #e8b23a;
+  border-color: color-mix(in srgb, var(--tone-fest) 45%, transparent);
+  color: var(--tone-fest);
 }
 
 .match-nav__pill--fest.is-active {
-  background: linear-gradient(135deg, #e0a82e, #c4881a);
-  border-color: #e0a82e;
-  color: #1a1204;
+  background: linear-gradient(135deg, #bfe8ff, #7cc8f2);
+  border-color: var(--tone-fest);
+  color: #062033;
 }
 
 .fest-banner {
@@ -1963,9 +1964,9 @@ body::before {
   margin-bottom: 14px;
   padding: 12px 16px;
   border-radius: 14px;
-  border: 1px solid color-mix(in srgb, #e0a82e 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone-fest) 40%, transparent);
   background:
-    radial-gradient(120% 180% at 0% 0%, color-mix(in srgb, #e0a82e 14%, transparent), transparent 55%),
+    radial-gradient(120% 180% at 0% 0%, color-mix(in srgb, var(--tone-fest) 14%, transparent), transparent 55%),
     color-mix(in srgb, var(--sga-white) 3%, transparent);
 }
 
@@ -1974,7 +1975,7 @@ body::before {
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #e8b23a;
+  color: var(--tone-fest);
 }
 
 .fest-banner__logos {
@@ -2150,3 +2151,23 @@ body::before {
   }
 }
 
+
+/* ---------- Progress: Fest band and short matches ---------- */
+
+.prog-event {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.prog-minutes {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.progress__note-star {
+  color: var(--tone-fest);
+  font-weight: 800;
+}

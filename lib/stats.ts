@@ -343,6 +343,9 @@ export type ProgressPoint = {
   /** Success rate in percent (0-100). */
   quality?: number;
   qualityDetail?: string;
+  /** Minutes played, when shorter than a full match. */
+  minutes?: number;
+  event?: string;
 };
 
 export type ProgressMetric = {
@@ -354,9 +357,12 @@ export type ProgressMetric = {
   points: ProgressPoint[];
 };
 
-/** Match-by-match trend metrics; only matches with back-to-goal play are compared. */
+/**
+ * Match-by-match trend metrics for the back-to-goal matches (Fest included). A metric — and its quality
+ * series — is shown only when it was collected in every one of those matches.
+ */
 export function progressMetrics(allMatches: MatchStats[]): ProgressMetric[] {
-  const matches = allMatches.filter((match) => match.backToGoalPlay);
+  const matches = allMatches.filter((match) => match.backToGoalPlay || match.backToGoalDuels);
   if (matches.length === 0) return [];
 
   const base = (match: MatchStats) => ({
@@ -364,89 +370,106 @@ export function progressMetrics(allMatches: MatchStats[]): ProgressMetric[] {
     label: match.label,
     shortLabel: match.shortLabel,
     logo: match.logo,
+    minutes: match.minutes,
+    event: match.event,
   });
-  const every = (pick: (match: MatchStats) => unknown) => matches.every((match) => pick(match) != null);
-  const everyOneVoneTotal = matches.every((match) => match.oneVoneFinishing?.total != null);
+  /** Values per match, or null when any match did not collect it. */
+  const collect = (pick: (match: MatchStats) => number | null | undefined): number[] | null => {
+    const values = matches.map(pick);
+    return values.every((value): value is number => value != null) ? values : null;
+  };
+
+  const heldOff = collect((match) => match.backToGoalDuels?.heldOff);
+  const verticalPasses = collect((match) => match.backToGoalPlay?.verticalPasses ?? match.backToGoalDuels?.verticalPasses);
+  const keyPasses = collect((match) => match.backToGoalPlay?.keyPasses ?? match.backToGoalDuels?.keyPasses);
+  const passesCompleted = collect((match) => match.backToGoalPlay?.completed);
+  const passesIncomplete = collect((match) => match.backToGoalPlay?.incomplete);
+  const duelsWon = collect((match) => match.oneVoneFinishing?.duelsWon ?? match.offensiveActions?.duels1v1.won);
+  const duelsTotal = collect(
+    (match) =>
+      match.oneVoneFinishing?.total ??
+      (match.offensiveActions ? match.offensiveActions.duels1v1.won + match.offensiveActions.duels1v1.lost : undefined),
+  );
+  const shots = collect((match) => match.finishing?.shots);
+  const onTarget = collect((match) => match.finishing?.onTarget);
+  const goals = collect((match) => match.finishing?.goals);
 
   const metrics: (ProgressMetric | null)[] = [
-    every((match) => match.backToGoalDuels)
+    heldOff
       ? {
           id: "back-to-goal-duels",
           title: "Back-to-Goal Duels",
           phase: "hold-up-play",
           quantityLabel: "Hold-ups",
-          points: matches.map((match) => ({ ...base(match), quantity: match.backToGoalDuels?.heldOff ?? 0 })),
+          points: matches.map((match, i) => ({ ...base(match), quantity: heldOff[i] })),
         }
       : null,
-    {
-      id: "vertical-passes",
-      title: "Vertical Passes",
-      phase: "hold-up-play",
-      quantityLabel: "Vertical passes",
-      qualityLabel: "Pass completion",
-      points: matches.map((match) => {
-        const play = match.backToGoalPlay!;
-        const attempts = play.completed + play.incomplete;
-        return {
-          ...base(match),
-          quantity: play.verticalPasses,
-          quality: rate(play.completed, attempts),
-          qualityDetail: `${play.completed} of ${attempts} completed`,
-        };
-      }),
-    },
-    {
-      id: "key-passes",
-      title: "Key Passes",
-      phase: "hold-up-play",
-      quantityLabel: "Key passes",
-      points: matches.map((match) => ({ ...base(match), quantity: match.backToGoalPlay!.keyPasses })),
-    },
-    every((match) => match.oneVoneFinishing)
+    verticalPasses
+      ? {
+          id: "vertical-passes",
+          title: "Vertical Passes",
+          phase: "hold-up-play",
+          quantityLabel: "Vertical passes",
+          ...(passesCompleted && passesIncomplete ? { qualityLabel: "Pass completion" } : {}),
+          points: matches.map((match, i) => {
+            if (!passesCompleted || !passesIncomplete) return { ...base(match), quantity: verticalPasses[i] };
+            const attempts = passesCompleted[i] + passesIncomplete[i];
+            return {
+              ...base(match),
+              quantity: verticalPasses[i],
+              quality: rate(passesCompleted[i], attempts),
+              qualityDetail: `${passesCompleted[i]} of ${attempts} completed`,
+            };
+          }),
+        }
+      : null,
+    keyPasses
+      ? {
+          id: "key-passes",
+          title: "Key Passes",
+          phase: "hold-up-play",
+          quantityLabel: "Key passes",
+          points: matches.map((match, i) => ({ ...base(match), quantity: keyPasses[i] })),
+        }
+      : null,
+    duelsWon
       ? {
           id: "one-v-one",
           title: "1v1 Duels Won",
           phase: "finishing",
           quantityLabel: "Won",
-          ...(everyOneVoneTotal ? { qualityLabel: "Win rate" } : {}),
-          points: matches.map((match) => {
-            const won = match.oneVoneFinishing!.duelsWon;
-            const total = match.oneVoneFinishing!.total;
-            return {
-              ...base(match),
-              quantity: won,
-              ...(everyOneVoneTotal && total != null
-                ? { quality: rate(won, total), qualityDetail: `${won} of ${total} won` }
-                : {}),
-            };
-          }),
+          ...(duelsTotal ? { qualityLabel: "Win rate" } : {}),
+          points: matches.map((match, i) => ({
+            ...base(match),
+            quantity: duelsWon[i],
+            ...(duelsTotal
+              ? { quality: rate(duelsWon[i], duelsTotal[i]), qualityDetail: `${duelsWon[i]} of ${duelsTotal[i]} won` }
+              : {}),
+          })),
         }
       : null,
-    every((match) => match.finishing)
+    shots && onTarget
       ? {
           id: "shots",
           title: "Shots",
           phase: "finishing",
           quantityLabel: "Shots",
           qualityLabel: "On target",
-          points: matches.map((match) => {
-            const { shots, onTarget } = match.finishing!;
-            return {
-              ...base(match),
-              quantity: shots,
-              quality: rate(onTarget, shots),
-              qualityDetail: `${onTarget} of ${shots} on target`,
-            };
-          }),
+          points: matches.map((match, i) => ({
+            ...base(match),
+            quantity: shots[i],
+            quality: rate(onTarget[i], shots[i]),
+            qualityDetail: `${onTarget[i]} of ${shots[i]} on target`,
+          })),
         }
       : null,
-    every((match) => match.finishing)
+    goals
       ? {
           id: "goals",
           title: "Goals",
           phase: "finishing",
           quantityLabel: "Goals",
-          points: matches.map((match) => ({ ...base(match), quantity: match.finishing!.goals ?? 0 })),
+          points: matches.map((match, i) => ({ ...base(match), quantity: goals[i] })),
         }
       : null,
   ];
