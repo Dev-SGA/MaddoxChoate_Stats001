@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
-import { formatCount, progressMetrics, type MatchStats, type ProgressMetric } from "@/lib/stats";
+import { useId, useMemo, useState } from "react";
+import { formatCount, progressMetrics, projectedMatch, type MatchStats, type ProgressMetric } from "@/lib/stats";
 
 type Focus = "volume" | "rate";
 type Pt = [number, number];
@@ -578,7 +578,17 @@ function MetricCard({
 
 export function ProgressView({ matches, initialFocus = "volume" }: { matches: MatchStats[]; initialFocus?: Focus }) {
   const [focus, setFocus] = useState<Focus>(initialFocus);
-  const metrics = progressMetrics(matches);
+  const [projected, setProjected] = useState(false);
+  const hasShort = matches.some((match) => match.minutes != null && match.minutes < 90);
+  // Projection 90': every match played under 90 minutes is scaled to a full game.
+  const shown = useMemo(
+    () =>
+      projected
+        ? matches.map((match) => (match.minutes != null && match.minutes < 90 ? projectedMatch(match) : match))
+        : matches,
+    [matches, projected],
+  );
+  const metrics = progressMetrics(shown);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const allOpen = metrics.length > 0 && metrics.every((metric) => expanded.has(metric.id));
   const toggle = (id: string) =>
@@ -596,9 +606,30 @@ export function ProgressView({ matches, initialFocus = "volume" }: { matches: Ma
           <h2 className="board__heading">Progress</h2>
           <p className="progress__sub">
             Match-by-match trend · {matches.length} {matches.length === 1 ? "match" : "matches"}
+            {projected ? " · Projection 90'" : ""}
           </p>
         </div>
         <div className="progress__focus" role="group" aria-label="Highlight">
+          {hasShort ? (
+            <div className="match-nav__pills season-mode" role="group" aria-label="Minutes projection">
+              <button
+                type="button"
+                className={`match-nav__pill${projected ? "" : " is-active"}`}
+                aria-pressed={!projected}
+                onClick={() => setProjected(false)}
+              >
+                Played
+              </button>
+              <button
+                type="button"
+                className={`match-nav__pill${projected ? " is-active" : ""}`}
+                aria-pressed={projected}
+                onClick={() => setProjected(true)}
+              >
+                Projection 90&apos;
+              </button>
+            </div>
+          ) : null}
           <span className="progress__focus-label">Highlight</span>
           <div className="match-nav__pills">
             {(["volume", "rate"] as const).map((key) => (
@@ -639,7 +670,7 @@ export function ProgressView({ matches, initialFocus = "volume" }: { matches: Ma
       <p className="progress__note">
         Volume is the raw count per match; rate is the success rate. The dotted line marks the average of the
         highlighted series. <span className="progress__note-star">*</span> played fewer than 90 minutes — numbers are
-        what he did in the minutes played.
+        what he did in the minutes played, unless Projection 90&apos; is on.
       </p>
     </section>
   );

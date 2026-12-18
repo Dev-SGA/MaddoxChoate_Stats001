@@ -443,9 +443,6 @@ export function progressMetrics(allMatches: MatchStats[]): ProgressMetric[] {
         return { volume: total, part: duels.won, whole: total, detail: `${duels.won} of ${total} won` };
       },
     ),
-    metric({ id: "shots", title: "Total Shots", phase: "finishing", volumeLabel: "Shots" }, (match) =>
-      match.finishing ? { volume: match.finishing.shots } : null,
-    ),
     metric(
       { id: "passes", title: "Passes", phase: "attacking", volumeLabel: "Passes", rateLabel: "Accurate" },
       (match) => {
@@ -477,6 +474,19 @@ export function progressMetrics(allMatches: MatchStats[]): ProgressMetric[] {
           part: passes.finalThirdCompleted,
           whole: total,
           detail: `${passes.finalThirdCompleted} of ${total} accurate`,
+        };
+      },
+    ),
+    metric(
+      { id: "shots", title: "Total Shots", phase: "finishing", volumeLabel: "Shots", rateLabel: "Accurate" },
+      (match) => {
+        const finishing = match.finishing;
+        if (!finishing) return null;
+        return {
+          volume: finishing.shots,
+          part: finishing.onTarget,
+          whole: finishing.shots,
+          detail: `${finishing.onTarget} of ${finishing.shots} accurate`,
         };
       },
     ),
