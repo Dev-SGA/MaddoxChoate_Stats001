@@ -569,8 +569,8 @@ function buildTopics(match: MatchStats): Topic[] {
               title="1v1 outcome"
               headline={`${formatCount(duels.won)} of ${formatCount(duelTotal)} · ${percent(duels.won, duelTotal)}%`}
               segments={[
-                { label: "Won", value: duels.won, tone: "positive" },
-                { label: "Lost", value: duels.lost, tone: "warn" },
+                { label: "Won", value: duels.won, tone: "positive", href: clip(duels.wonVideoLink) },
+                { label: "Lost", value: duels.lost, tone: "warn", href: clip(duels.lostVideoLink) },
               ]}
             />
             <MiniCard title="1v1 → shot" value={duels.shots} note="Duels that generated a shot" />

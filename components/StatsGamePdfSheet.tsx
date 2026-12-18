@@ -355,6 +355,22 @@ export function StatsGamePdfSheet({
             {formatCount(duels.won)} won · {formatCount(duels.lost)} lost · {formatCount(duels.shots)}{" "}
             {duels.shots === 1 ? "shot" : "shots"} generated
           </p>
+          {clipOf(duels.wonVideoLink) || clipOf(duels.lostVideoLink) ? (
+            <p className="spdf-col__note spdf-col__clips">
+              {clipOf(duels.wonVideoLink) ? (
+                <span>
+                  Won clips
+                  <PdfPlay href={clipOf(duels.wonVideoLink)} playIconUrl={playIconUrl} />
+                </span>
+              ) : null}
+              {clipOf(duels.lostVideoLink) ? (
+                <span>
+                  Lost clips
+                  <PdfPlay href={clipOf(duels.lostVideoLink)} playIconUrl={playIconUrl} />
+                </span>
+              ) : null}
+            </p>
+          ) : null}
         </ChartColumn>,
       );
     }

@@ -37,6 +37,8 @@ export type OffensiveActions = {
     /** 1v1 duels that generated a shot. */
     shots: number;
     videoLink?: string;
+    wonVideoLink?: string;
+    lostVideoLink?: string;
   };
   videoLink?: string;
 };
@@ -212,6 +214,8 @@ const CLIP_LABELS: Record<string, string> = {
   "offensiveActions.videoLink": "Offensive actions",
   "offensiveActions.passes.videoLink": "Passes",
   "offensiveActions.duels1v1.videoLink": "1v1 duels",
+  "offensiveActions.duels1v1.wonVideoLink": "1v1 duels · Won",
+  "offensiveActions.duels1v1.lostVideoLink": "1v1 duels · Lost",
   "finishing.videoLink": "Shots",
 };
 

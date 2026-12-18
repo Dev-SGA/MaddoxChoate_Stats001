@@ -1107,3 +1107,14 @@
 .spdf-head__fixtures--compact .spdf-head__fixture {
   gap: 2px;
 }
+
+.spdf-col__clips {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.spdf-col__clips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
