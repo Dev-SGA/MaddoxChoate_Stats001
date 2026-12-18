@@ -59,7 +59,7 @@ export function TopicsBoard({
           {heading}
           {minutes ? (
             <span className="board__minutes" title={minutesDetail ? `Played ${minutesDetail} min` : undefined}>
-              {projected ? "Proj. 90'" : `${minutes}'`}
+              {projected ? "Projection 90'" : `${minutes}'`}
             </span>
           ) : null}
         </h2>
@@ -80,7 +80,7 @@ export function TopicsBoard({
                 aria-pressed={projected}
                 onClick={() => onProjectedChange(true)}
               >
-                90'
+                Projection 90'
               </button>
             </div>
           ) : null}

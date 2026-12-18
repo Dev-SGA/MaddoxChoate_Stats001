@@ -317,7 +317,7 @@ function minutesNote(match: MatchStats): string {
       .join(" · ");
   }
   if (!match.minutes || match.minutes >= 90) return "";
-  return match.projected ? `Proj. 90' (played ${match.minutes}')` : `${match.minutes}' played`;
+  return match.projected ? `Projection 90' (played ${match.minutes}')` : `${match.minutes}' played`;
 }
 
 export function clipUrl(videos: MatchVideo[] | undefined, ...aliases: string[]): string | undefined {

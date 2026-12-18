@@ -16,6 +16,7 @@
       "label": "vs SGA",
       "shortLabel": "SGA",
       "logo": "/clubs/sga-fc.png",
+      "minutes": 45,
       "backToGoalDuels": {
         "heldOff": 7,
         "total": 11,
