@@ -14,6 +14,7 @@ import { BRAND } from "@/lib/brand";
 import {
   combinedMatch,
   formatCount,
+  perGameMatch,
   projectedMatch,
   toGameStats,
   type MatchStats,
@@ -637,7 +638,13 @@ function buildTopics(match: MatchStats): Topic[] {
             : []),
           { label: "Blocked", value: finishing.blocked ?? 0, tone: "muted" },
         ];
-    const scope = match.games ? "across the Fest matches" : "in the match";
+    const scope = !match.games
+      ? "in the match"
+      : match.id === "season"
+        ? match.perGame
+          ? "per game this season"
+          : "across the season"
+        : "across the Fest matches";
     const goals = finishing.goals ?? 0;
 
     topics.push({
@@ -678,9 +685,38 @@ function buildTopics(match: MatchStats): Topic[] {
   return topics;
 }
 
+type SeasonMode = "total" | "perGame";
+
+function SeasonModeToggle({ mode, onChange }: { mode: SeasonMode; onChange: (mode: SeasonMode) => void }) {
+  const items: { id: SeasonMode; label: string }[] = [
+    { id: "total", label: "Total" },
+    { id: "perGame", label: "Per game" },
+  ];
+  return (
+    <div className="match-nav__pills season-mode" role="group" aria-label="Season numbers">
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className={`match-nav__pill${item.id === mode ? " is-active" : ""}`}
+          aria-pressed={item.id === mode}
+          onClick={() => onChange(item.id)}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function GameStatsReport({ report }: GameStatsReportProps) {
   const { player, meta, matches } = report;
-  const [tab, setTab] = useState<"match" | "fest" | "progress">("match");
+  const [tab, setTab] = useState<"match" | "season" | "fest" | "progress">("match");
+  const [seasonMode, setSeasonMode] = useState<SeasonMode>("total");
+  const season = useMemo(() => {
+    const total = combinedMatch(matches, "season", "Season");
+    return seasonMode === "perGame" ? perGameMatch(total) : total;
+  }, [matches, seasonMode]);
   const festMatches = useMemo(() => matches.filter((item) => item.event === "Fest"), [matches]);
   // Raw totals across the Fest matches — no per-90 projection mixing (same as the Danilo / Blake reports).
   const fest = useMemo(
@@ -696,9 +732,10 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
     () => (match.minutes && match.minutes < 90 && projected ? projectedMatch(match) : match),
     [match, projected],
   );
-  const activeStats = tab === "fest" && fest ? fest : displayMatch;
+  const combined = tab === "season" ? season : tab === "fest" && fest ? fest : null;
+  const activeStats = combined ?? displayMatch;
   // The PDF always reports what he actually did in the minutes played — never the projection.
-  const exportSource = tab === "fest" && fest ? fest : match;
+  const exportSource = combined ?? match;
   const exportStats = useMemo(() => toGameStats(report, exportSource), [report, exportSource]);
   const topics = useMemo(() => buildTopics(activeStats), [activeStats]);
 
@@ -713,7 +750,7 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
     offensiveActions: match.offensiveActions,
     finishing: match.finishing,
   })) {
-    if (tab !== "fest" && group?.videoLink) videoLinks[key] = group.videoLink;
+    if (tab === "match" && group?.videoLink) videoLinks[key] = group.videoLink;
   }
 
   return (
@@ -727,15 +764,19 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
             <p className="report-header__eyebrow">{BRAND.legal}</p>
             <h1 className="report-header__title">{meta.title}</h1>
             <p className="report-header__meta">
-              {tab === "progress" || tab === "fest" ? null : match.logo ? (
+              {tab !== "match" ? null : match.logo ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={match.logo} alt="" className="club-logo club-logo--meta" />
               ) : null}
               {tab === "progress"
                 ? "Progress across matches"
-                : tab === "fest"
-                  ? `Fest · ${festMatches.length} matches`
-                  : match.label}
+                : tab === "season"
+                  ? seasonMode === "perGame"
+                    ? `Season · per game · ${matches.length} matches`
+                    : `Season totals · ${matches.length} matches`
+                  : tab === "fest"
+                    ? `Fest · ${festMatches.length} matches`
+                    : match.label}
             </p>
           </div>
         </header>
@@ -751,6 +792,7 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
                 {(
                   [
                     { id: "match", label: "Match" },
+                    { id: "season", label: "Season" },
                     ...(fest ? [{ id: "fest", label: "Fest" } as const] : []),
                     { id: "progress", label: "Progress" },
                   ] as const
@@ -769,6 +811,14 @@ export function GameStatsReport({ report }: GameStatsReportProps) {
               </div>
               {tab === "progress" ? (
                 <ProgressView matches={matches} />
+              ) : tab === "season" ? (
+                <>
+                  <div className="match-nav match-nav--season">
+                    <SeasonModeToggle mode={seasonMode} onChange={setSeasonMode} />
+                  </div>
+                  <TopicsBoard key={`season-${seasonMode}`} topics={topics} heading="Season breakdown" />
+                  <ClipPicker matches={matches} eyebrow="Season clips" />
+                </>
               ) : tab === "fest" && fest ? (
                 <>
                   <div className="fest-banner">

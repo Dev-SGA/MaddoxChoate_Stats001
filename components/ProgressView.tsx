@@ -3,18 +3,18 @@
 import { useId, useState } from "react";
 import { formatCount, progressMetrics, type MatchStats, type ProgressMetric } from "@/lib/stats";
 
-type Focus = "quantity" | "quality";
+type Focus = "volume" | "rate";
 type Pt = [number, number];
 
-const COLORS: Record<Focus, string> = { quantity: "#5aa2e0", quality: "#3fb56b" };
-/** Light blue used for the Fest event band and short-match markers. */
-const FEST_COLOR = "#9fdcff";
-const PHASE_LABEL = { "hold-up-play": "Hold-Up Play", attacking: "Attacking", finishing: "Finishing" } as const;
+const COLORS: Record<Focus, string> = { volume: "#5aa2e0", rate: "#3fb56b" };
+const PHASE_LABEL = { "hold-up-play": "Hold-Up Play", attacking: "Attacking Phase", finishing: "Finishing" } as const;
 const NICE_STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 250, 500, 1000];
 const INK = "#04141f";
 
-const W = 470;
-const H = 268;
+/** Base chart width; grows when there are too many matches to fit comfortably. */
+const BASE_W = 900;
+const COL_MIN = 52;
+const H = 330;
 const TICKS = 4;
 
 /** Axis maximum with TICKS evenly spaced "round" gridlines. */
@@ -73,12 +73,12 @@ function seriesStats(values: number[]) {
   return { avg, best };
 }
 
-function Delta({ value, unit, tone }: { value: number; unit: string; tone: "neutral" | "quality" }) {
+function Delta({ value, unit, tone }: { value: number; unit: string; tone: "neutral" | "rate" }) {
   const rounded = Math.round(value * 10) / 10;
   const direction = rounded === 0 ? "flat" : rounded > 0 ? "up" : "down";
   const arrow = direction === "up" ? "▲" : direction === "down" ? "▼" : "■";
   const sign = rounded > 0 ? "+" : "";
-  const toneClass = tone === "quality" && direction !== "flat" ? ` prog-delta--${direction}` : "";
+  const toneClass = tone === "rate" && direction !== "flat" ? ` prog-delta--${direction}` : "";
   return (
     <span className={`prog-delta${toneClass}`}>
       <span aria-hidden="true">{arrow}</span> {sign}
@@ -94,26 +94,27 @@ function TrendChart({ metric, focus }: { metric: ProgressMetric; focus: Focus })
 
   const { points } = metric;
   const count = points.length;
-  const hasQuality = metric.qualityLabel != null;
-  const emphasized: Focus = hasQuality ? focus : "quantity";
+  const hasRate = metric.rateLabel != null;
+  const emphasized: Focus = hasRate ? focus : "volume";
+  const W = Math.max(BASE_W, count * COL_MIN + 90);
 
-  const margin = { top: 24, right: hasQuality ? 42 : 12, bottom: 56, left: 36 };
+  const margin = { top: 24, right: hasRate ? 42 : 12, bottom: 56, left: 36 };
   const innerW = W - margin.left - margin.right;
   const innerH = H - margin.top - margin.bottom;
   const baseY = margin.top + innerH;
   const padX = count > 1 ? Math.min(22, innerW / (count * 2)) : 0;
   const colW = count > 1 ? (innerW - 2 * padX) / (count - 1) : innerW;
 
-  const { top: quantityTop, step } = niceScale(Math.max(...points.map((point) => point.quantity)));
+  const { top: volumeTop, step } = niceScale(Math.max(...points.map((point) => point.volume)));
   const xAt = (index: number) =>
     count === 1 ? margin.left + innerW / 2 : margin.left + padX + (index * (innerW - 2 * padX)) / (count - 1);
-  const yQuantity = (value: number) => margin.top + innerH * (1 - value / quantityTop);
-  const yQuality = (value: number) => margin.top + innerH * (1 - value / 100);
+  const yVolume = (value: number) => margin.top + innerH * (1 - value / volumeTop);
+  const yRate = (value: number) => margin.top + innerH * (1 - value / 100);
 
   const series = [
-    { key: "quantity" as const, values: points.map((point) => point.quantity), y: yQuantity, format: countLabel },
-    ...(hasQuality
-      ? [{ key: "quality" as const, values: points.map((point) => point.quality ?? 0), y: yQuality, format: pctLabel }]
+    { key: "volume" as const, values: points.map((point) => point.volume), y: yVolume, format: countLabel },
+    ...(hasRate
+      ? [{ key: "rate" as const, values: points.map((point) => point.rate ?? 0), y: yRate, format: pctLabel }]
       : []),
   ];
   const strongSeries = series.find((s) => s.key === emphasized) ?? series[0];
@@ -157,292 +158,305 @@ function TrendChart({ metric, focus }: { metric: ProgressMetric; focus: Focus })
   const tipFlip = hover != null && xAt(hover) > W * 0.55;
 
   return (
-    <div className="prog-chart">
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="prog-chart__svg"
-        role="img"
-        aria-label={`${metric.title} by match`}
-        onPointerLeave={() => setHover(null)}
-      >
-        <defs>
-          {series.map((s) => (
-            <linearGradient key={s.key} id={`${uid}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={COLORS[s.key]} stopOpacity={0.34} />
-              <stop offset="70%" stopColor={COLORS[s.key]} stopOpacity={0.06} />
-              <stop offset="100%" stopColor={COLORS[s.key]} stopOpacity={0} />
-            </linearGradient>
-          ))}
-          <linearGradient id={`${uid}-event`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={FEST_COLOR} stopOpacity={0.14} />
-            <stop offset="100%" stopColor={FEST_COLOR} stopOpacity={0.03} />
-          </linearGradient>
-          <linearGradient id={`${uid}-band`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity={0} />
-            <stop offset="100%" stopColor="#ffffff" stopOpacity={0.07} />
-          </linearGradient>
-        </defs>
-
-        {eventSpans.map((span) => {
-          const x1 = Math.max(margin.left, xAt(span.from) - colW / 2);
-          const x2 = Math.min(W - margin.right, xAt(span.to) + colW / 2);
-          return (
-            <g key={`${span.event}-${span.from}`} pointerEvents="none">
-              <rect x={x1} y={margin.top - 14} width={x2 - x1} height={innerH + 14 + 58} rx={10} fill={`url(#${uid}-event)`} />
-              <rect x={x1} y={margin.top - 14} width={x2 - x1} height={1.5} fill={FEST_COLOR} opacity={0.6} />
-              <text x={(x1 + x2) / 2} y={margin.top - 3} textAnchor="middle" className="prog-event" fill={FEST_COLOR}>
-                {span.event}
-              </text>
-            </g>
-          );
-        })}
-
-        {hover != null ? (
-          <rect
-            x={Math.max(margin.left, xAt(hover) - colW / 2)}
-            y={margin.top}
-            width={Math.min(xAt(hover) + colW / 2, W - margin.right) - Math.max(margin.left, xAt(hover) - colW / 2)}
-            height={innerH}
-            fill={`url(#${uid}-band)`}
-          />
-        ) : null}
-
-        {Array.from({ length: TICKS + 1 }, (_, tick) => {
-          const y = baseY - (innerH / TICKS) * tick;
-          return (
-            <g key={tick}>
-              <line
-                x1={margin.left}
-                x2={W - margin.right}
-                y1={y}
-                y2={y}
-                stroke="#ffffff"
-                strokeOpacity={tick === 0 ? 0.22 : 0.06}
-              />
-              <text
-                x={margin.left - 9}
-                y={y}
-                dy="0.35em"
-                textAnchor="end"
-                className="prog-axis"
-                fill={COLORS.quantity}
-                opacity={emphasized === "quantity" ? 0.9 : 0.4}
-              >
-                {formatCount(step * tick)}
-              </text>
-              {hasQuality ? (
-                <text
-                  x={W - margin.right + 9}
-                  y={y}
-                  dy="0.35em"
-                  textAnchor="start"
-                  className="prog-axis"
-                  fill={COLORS.quality}
-                  opacity={emphasized === "quality" ? 0.9 : 0.4}
-                >
-                  {tick * 25}%
-                </text>
-              ) : null}
-            </g>
-          );
-        })}
-
-        <line
-          x1={margin.left}
-          x2={W - margin.right}
-          y1={avgY}
-          y2={avgY}
-          stroke={strongColor}
-          strokeOpacity={0.55}
-          strokeDasharray="2 6"
-          strokeLinecap="round"
-        />
-
-        {hover != null ? (
-          <line
-            x1={xAt(hover)}
-            x2={xAt(hover)}
-            y1={margin.top - 6}
-            y2={baseY}
-            stroke="#ffffff"
-            strokeOpacity={0.28}
-            strokeDasharray="3 4"
-          />
-        ) : null}
-
-        {drawOrder.map((s) => {
-          const strong = s.key === emphasized;
-          const color = COLORS[s.key];
-          const pts: Pt[] = s.values.map((value, index) => [xAt(index), s.y(value)]);
-          const line = smoothPath(pts);
-          const area = `${line} L${pts[pts.length - 1][0]} ${baseY} L${pts[0][0]} ${baseY} Z`;
-          return (
-            <g key={s.key}>
-              {strong ? <path d={area} fill={`url(#${uid}-${s.key})`} /> : null}
-              {strong ? (
-                <path d={line} fill="none" stroke={color} strokeWidth={9} strokeOpacity={0.14} strokeLinecap="round" />
-              ) : null}
-              <path
-                d={line}
-                fill="none"
-                stroke={color}
-                strokeWidth={strong ? 3 : 1.75}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeDasharray={strong ? undefined : "5 6"}
-                strokeOpacity={strong ? 1 : 0.5}
-              />
-              {pts.map(([px, py], index) => {
-                const isLast = index === count - 1;
-                const isHover = hover === index;
-                if (!strong) {
-                  return (
-                    <circle
-                      key={index}
-                      cx={px}
-                      cy={py}
-                      r={isHover ? 4.5 : 3}
-                      fill={INK}
-                      stroke={color}
-                      strokeOpacity={isHover ? 1 : 0.6}
-                      strokeWidth={1.75}
-                    />
-                  );
-                }
-                const lit = isLast || isHover;
-                const labelBelow = py - 18 < margin.top - 8;
-                return (
-                  <g key={index}>
-                    {lit ? <circle cx={px} cy={py} r={12} fill={color} opacity={0.16} /> : null}
-                    <circle
-                      cx={px}
-                      cy={py}
-                      r={isHover ? 6.5 : isLast ? 5.5 : 4.5}
-                      fill={lit ? color : INK}
-                      stroke={lit ? "#ffffff" : color}
-                      strokeWidth={lit ? 2.25 : 2.5}
-                    />
-                    <text
-                      x={px}
-                      y={labelBelow ? py + 22 : py - 15}
-                      textAnchor="middle"
-                      className={`prog-value${lit ? " prog-value--strong" : ""}`}
-                      fill={lit ? "#ffffff" : color}
-                      stroke={INK}
-                      strokeWidth={4}
-                      paintOrder="stroke"
-                    >
-                      {s.format(s.values[index])}
-                    </text>
-                  </g>
-                );
-              })}
-            </g>
-          );
-        })}
-
-        <g transform={`translate(${avgSpot.x - 29} ${avgSpot.y - 8})`}>
-          <rect width={58} height={16} rx={8} fill={INK} stroke={strongColor} strokeOpacity={0.45} />
-          <text x={29} y={8} dy="0.35em" textAnchor="middle" className="prog-avg" fill={strongColor}>
-            AVG {strongSeries.format(avg)}
-          </text>
-        </g>
-
-        {points.map((point, index) => {
-          const cx = xAt(index);
-          const active = hover === index;
-          return (
-            <g key={point.id}>
-              <line x1={cx} x2={cx} y1={baseY} y2={baseY + 5} stroke="#ffffff" strokeOpacity={0.25} />
-              <circle
-                cx={cx}
-                cy={baseY + 29}
-                r={20}
-                fill={active ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.045)"}
-                stroke={active ? strongColor : "rgba(255,255,255,0.1)"}
-                strokeWidth={active ? 1.5 : 1}
-              />
-              {point.logo ? (
-                <image
-                  href={point.logo}
-                  x={cx - 13}
-                  y={baseY + 16}
-                  width={26}
-                  height={26}
-                  preserveAspectRatio="xMidYMid meet"
-                  opacity={hover == null || active ? 1 : 0.5}
-                />
-              ) : null}
-              {point.minutes != null && point.minutes < 90 ? (
-                <text
-                  x={cx + 15}
-                  y={baseY + 15}
-                  textAnchor="middle"
-                  className="prog-minutes"
-                  fill={FEST_COLOR}
-                  opacity={hover == null || active ? 1 : 0.5}
-                >
-                  *
-                </text>
-              ) : null}
-              <rect
-                data-hit=""
-                x={cx - colW / 2}
-                y={margin.top - 10}
-                width={colW}
-                height={H - margin.top + 10}
-                fill="transparent"
-                onPointerEnter={() => setHover(index)}
-                onPointerDown={() => setHover(index)}
-              >
-                <title>{point.label}</title>
-              </rect>
-            </g>
-          );
-        })}
-      </svg>
-
-      {hovered && hover != null ? (
-        <div
-          className={`prog-tip${tipFlip ? " prog-tip--flip" : ""}`}
-          style={{ left: `${(xAt(hover) / W) * 100}%` }}
-          role="status"
+    <div className={`prog-chart${W > BASE_W ? " prog-chart--scroll" : ""}`}>
+      <div className="prog-chart__inner" style={W > BASE_W ? { minWidth: W } : undefined}>
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="prog-chart__svg"
+          role="img"
+          aria-label={`${metric.title} by match`}
+          onPointerLeave={() => setHover(null)}
         >
-          <div className="prog-tip__head">
-            {hovered.logo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={hovered.logo} alt="" className="prog-tip__logo" />
-            ) : null}
-            <div>
-              <p className="prog-tip__title">{hovered.label}</p>
-              <p className="prog-tip__sub">
-                Match {hover + 1} of {count}
-                {hovered.event ? ` · ${hovered.event}` : ""}
-                {hovered.minutes != null && hovered.minutes < 90 ? ` · played ${hovered.minutes}'` : ""}
-              </p>
-            </div>
-          </div>
-          {series.map((s) => {
-            const value = s.values[hover];
-            const diff = value - seriesStats(s.values).avg;
-            const tone = Math.abs(diff) < 0.05 ? "flat" : diff > 0 ? "up" : "down";
+          <defs>
+            {series.map((s) => (
+              <linearGradient key={s.key} id={`${uid}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={COLORS[s.key]} stopOpacity={0.34} />
+                <stop offset="70%" stopColor={COLORS[s.key]} stopOpacity={0.06} />
+                <stop offset="100%" stopColor={COLORS[s.key]} stopOpacity={0} />
+              </linearGradient>
+            ))}
+            <linearGradient id={`${uid}-event`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#9fdcff" stopOpacity={0.1} />
+              <stop offset="100%" stopColor="#9fdcff" stopOpacity={0.02} />
+            </linearGradient>
+            <linearGradient id={`${uid}-band`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity={0} />
+              <stop offset="100%" stopColor="#ffffff" stopOpacity={0.07} />
+            </linearGradient>
+          </defs>
+
+          {eventSpans.map((span) => {
+            const x1 = Math.max(margin.left, xAt(span.from) - colW / 2);
+            const x2 = Math.min(W - margin.right, xAt(span.to) + colW / 2);
             return (
-              <p key={s.key} className={`prog-tip__row${s.key === emphasized ? " is-strong" : ""}`}>
-                <span className="prog-tip__dot" style={{ background: COLORS[s.key] }} />
-                {s.key === "quantity" ? metric.quantityLabel : metric.qualityLabel}
-                <strong>{s.format(value)}</strong>
-                <span className={`prog-tip__vs prog-tip__vs--${tone}`}>
-                  {diff >= 0 ? "+" : "−"}
-                  {s.key === "quality" ? `${Math.abs(Math.round(diff))} pts` : countLabel(Math.abs(diff))}
-                </span>
-              </p>
+              <g key={`${span.event}-${span.from}`} pointerEvents="none">
+                <rect
+                  x={x1}
+                  y={margin.top - 14}
+                  width={x2 - x1}
+                  height={innerH + 14 + 58}
+                  rx={10}
+                  fill={`url(#${uid}-event)`}
+                />
+                <rect x={x1} y={margin.top - 14} width={x2 - x1} height={1.5} fill="#9fdcff" opacity={0.55} />
+                <text x={(x1 + x2) / 2} y={margin.top - 3} textAnchor="middle" className="prog-event" fill="#9fdcff">
+                  {span.event}
+                </text>
+              </g>
             );
           })}
-          <p className="prog-tip__detail">
-            {hovered.qualityDetail ? `${hovered.qualityDetail} · ` : ""}± vs average
-          </p>
-        </div>
-      ) : null}
+
+          {hover != null ? (
+            <rect
+              x={Math.max(margin.left, xAt(hover) - colW / 2)}
+              y={margin.top}
+              width={Math.min(xAt(hover) + colW / 2, W - margin.right) - Math.max(margin.left, xAt(hover) - colW / 2)}
+              height={innerH}
+              fill={`url(#${uid}-band)`}
+            />
+          ) : null}
+
+          {Array.from({ length: TICKS + 1 }, (_, tick) => {
+            const y = baseY - (innerH / TICKS) * tick;
+            return (
+              <g key={tick}>
+                <line
+                  x1={margin.left}
+                  x2={W - margin.right}
+                  y1={y}
+                  y2={y}
+                  stroke="#ffffff"
+                  strokeOpacity={tick === 0 ? 0.22 : 0.06}
+                />
+                <text
+                  x={margin.left - 9}
+                  y={y}
+                  dy="0.35em"
+                  textAnchor="end"
+                  className="prog-axis"
+                  fill={COLORS.volume}
+                  opacity={emphasized === "volume" ? 0.9 : 0.4}
+                >
+                  {formatCount(step * tick)}
+                </text>
+                {hasRate ? (
+                  <text
+                    x={W - margin.right + 9}
+                    y={y}
+                    dy="0.35em"
+                    textAnchor="start"
+                    className="prog-axis"
+                    fill={COLORS.rate}
+                    opacity={emphasized === "rate" ? 0.9 : 0.4}
+                  >
+                    {tick * 25}%
+                  </text>
+                ) : null}
+              </g>
+            );
+          })}
+
+          <line
+            x1={margin.left}
+            x2={W - margin.right}
+            y1={avgY}
+            y2={avgY}
+            stroke={strongColor}
+            strokeOpacity={0.55}
+            strokeDasharray="2 6"
+            strokeLinecap="round"
+          />
+
+          {hover != null ? (
+            <line
+              x1={xAt(hover)}
+              x2={xAt(hover)}
+              y1={margin.top - 6}
+              y2={baseY}
+              stroke="#ffffff"
+              strokeOpacity={0.28}
+              strokeDasharray="3 4"
+            />
+          ) : null}
+
+          {drawOrder.map((s) => {
+            const strong = s.key === emphasized;
+            const color = COLORS[s.key];
+            const pts: Pt[] = s.values.map((value, index) => [xAt(index), s.y(value)]);
+            const line = smoothPath(pts);
+            const area = `${line} L${pts[pts.length - 1][0]} ${baseY} L${pts[0][0]} ${baseY} Z`;
+            return (
+              <g key={s.key}>
+                {strong ? <path d={area} fill={`url(#${uid}-${s.key})`} /> : null}
+                {strong ? (
+                  <path
+                    d={line}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth={9}
+                    strokeOpacity={0.14}
+                    strokeLinecap="round"
+                  />
+                ) : null}
+                <path
+                  d={line}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={strong ? 3 : 1.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={strong ? undefined : "4 7"}
+                  strokeOpacity={strong ? 1 : 0.3}
+                />
+                {pts.map(([px, py], index) => {
+                  const isLast = index === count - 1;
+                  const isHover = hover === index;
+                  if (!strong) {
+                    return (
+                      <circle
+                        key={index}
+                        cx={px}
+                        cy={py}
+                        r={isHover ? 4.5 : 2.5}
+                        fill={INK}
+                        stroke={color}
+                        strokeOpacity={isHover ? 1 : 0.35}
+                        strokeWidth={1.5}
+                      />
+                    );
+                  }
+                  const lit = isLast || isHover;
+                  const labelBelow = py - 18 < margin.top - 8;
+                  return (
+                    <g key={index}>
+                      {lit ? <circle cx={px} cy={py} r={12} fill={color} opacity={0.16} /> : null}
+                      <circle
+                        cx={px}
+                        cy={py}
+                        r={isHover ? 6.5 : isLast ? 5.5 : 4.5}
+                        fill={lit ? color : INK}
+                        stroke={lit ? "#ffffff" : color}
+                        strokeWidth={lit ? 2.25 : 2.5}
+                      />
+                      <text
+                        x={px}
+                        y={labelBelow ? py + 22 : py - 15}
+                        textAnchor="middle"
+                        className={`prog-value${lit ? " prog-value--strong" : ""}`}
+                        fill={lit ? "#ffffff" : color}
+                        stroke={INK}
+                        strokeWidth={4}
+                        paintOrder="stroke"
+                      >
+                        {s.format(s.values[index])}
+                      </text>
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })}
+
+          <g transform={`translate(${avgSpot.x - 29} ${avgSpot.y - 8})`}>
+            <rect width={58} height={16} rx={8} fill={INK} stroke={strongColor} strokeOpacity={0.45} />
+            <text x={29} y={8} dy="0.35em" textAnchor="middle" className="prog-avg" fill={strongColor}>
+              AVG {strongSeries.format(avg)}
+            </text>
+          </g>
+
+          {points.map((point, index) => {
+            const cx = xAt(index);
+            const active = hover === index;
+            return (
+              <g key={point.id}>
+                <line x1={cx} x2={cx} y1={baseY} y2={baseY + 5} stroke="#ffffff" strokeOpacity={0.25} />
+                <circle
+                  cx={cx}
+                  cy={baseY + 29}
+                  r={20}
+                  fill={active ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.045)"}
+                  stroke={active ? strongColor : "rgba(255,255,255,0.1)"}
+                  strokeWidth={active ? 1.5 : 1}
+                />
+                {point.logo ? (
+                  <image
+                    href={point.logo}
+                    x={cx - 13}
+                    y={baseY + 16}
+                    width={26}
+                    height={26}
+                    preserveAspectRatio="xMidYMid meet"
+                    opacity={hover == null || active ? 1 : 0.5}
+                  />
+                ) : null}
+                {point.minutes != null && point.minutes < 90 ? (
+                  <text
+                    x={cx + 15}
+                    y={baseY + 15}
+                    textAnchor="middle"
+                    className="prog-minutes"
+                    fill="#9fdcff"
+                    opacity={hover == null || active ? 1 : 0.5}
+                  >
+                    *
+                  </text>
+                ) : null}
+                <rect
+                  data-hit=""
+                  x={cx - colW / 2}
+                  y={margin.top - 10}
+                  width={colW}
+                  height={H - margin.top + 10}
+                  fill="transparent"
+                  onPointerEnter={() => setHover(index)}
+                  onPointerDown={() => setHover(index)}
+                >
+                  <title>{point.label}</title>
+                </rect>
+              </g>
+            );
+          })}
+        </svg>
+
+        {hovered && hover != null ? (
+          <div
+            className={`prog-tip${tipFlip ? " prog-tip--flip" : ""}`}
+            style={{ left: `${(xAt(hover) / W) * 100}%` }}
+            role="status"
+          >
+            <div className="prog-tip__head">
+              {hovered.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={hovered.logo} alt="" className="prog-tip__logo" />
+              ) : null}
+              <div>
+                <p className="prog-tip__title">{hovered.label}</p>
+                <p className="prog-tip__sub">
+                  Match {hover + 1} of {count}
+                  {hovered.minutes != null && hovered.minutes < 90 ? ` · played ${hovered.minutes}'` : ""}
+                </p>
+              </div>
+            </div>
+            {series.map((s) => {
+              const value = s.values[hover];
+              const diff = value - seriesStats(s.values).avg;
+              const tone = Math.abs(diff) < 0.05 ? "flat" : diff > 0 ? "up" : "down";
+              return (
+                <p key={s.key} className={`prog-tip__row${s.key === emphasized ? " is-strong" : ""}`}>
+                  <span className="prog-tip__dot" style={{ background: COLORS[s.key] }} />
+                  {s.key === "volume" ? metric.volumeLabel : metric.rateLabel}
+                  <strong>{s.format(value)}</strong>
+                  <span className={`prog-tip__vs prog-tip__vs--${tone}`}>
+                    {diff >= 0 ? "+" : "−"}
+                    {s.key === "rate" ? `${Math.abs(Math.round(diff))} pts` : countLabel(Math.abs(diff))}
+                  </span>
+                </p>
+              );
+            })}
+            <p className="prog-tip__detail">{hovered.rateDetail ? `${hovered.rateDetail} · ` : ""}± vs average</p>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -451,29 +465,33 @@ function MetricCard({
   metric,
   focus,
   onFocus,
+  expanded,
+  onToggle,
 }: {
   metric: ProgressMetric;
   focus: Focus;
   onFocus: (focus: Focus) => void;
+  expanded: boolean;
+  onToggle: () => void;
 }) {
-  const hasQuality = metric.qualityLabel != null;
-  const emphasized: Focus = hasQuality ? focus : "quantity";
-  const isRate = emphasized === "quality";
+  const hasRate = metric.rateLabel != null;
+  const emphasized: Focus = hasRate ? focus : "volume";
+  const isRate = emphasized === "rate";
   const { points } = metric;
   const last = points[points.length - 1];
   const previous = points.length > 1 ? points[points.length - 2] : null;
-  const values = points.map((point) => (isRate ? point.quality ?? 0 : point.quantity));
+  const values = points.map((point) => (isRate ? (point.rate ?? 0) : point.volume));
   const format = isRate ? pctLabel : countLabel;
   const stats = seriesStats(values);
   const bestPoint = points[stats.best];
 
   const delta = previous
     ? isRate
-      ? { value: Math.round(last.quality ?? 0) - Math.round(previous.quality ?? 0), unit: " pts", tone: "quality" as const }
-      : { value: last.quantity - previous.quantity, unit: "", tone: "neutral" as const }
+      ? { value: Math.round(last.rate ?? 0) - Math.round(previous.rate ?? 0), unit: " pts", tone: "rate" as const }
+      : { value: last.volume - previous.volume, unit: "", tone: "neutral" as const }
     : null;
   return (
-    <article className={`prog-card prog-card--${metric.phase}`}>
+    <article className={`prog-card prog-card--${metric.phase}${expanded ? " is-open" : ""}`}>
       <header className="prog-card__head">
         <div>
           <p className="prog-card__phase">{PHASE_LABEL[metric.phase]}</p>
@@ -513,39 +531,63 @@ function MetricCard({
         </div>
       </dl>
 
-      {hasQuality ? (
-        <div className="prog-legend" role="group" aria-label={`${metric.title} highlight`}>
-          {(["quantity", "quality"] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              className={`prog-legend__item${emphasized === key ? " is-active" : ""}`}
-              aria-pressed={emphasized === key}
-              onClick={() => onFocus(key)}
-            >
-              <span className={`prog-legend__swatch prog-legend__swatch--${key}`} />
-              {key === "quantity" ? metric.quantityLabel : `${metric.qualityLabel} %`}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="prog-legend">
-          <span className="prog-legend__item is-active is-static">
-            <span className="prog-legend__swatch prog-legend__swatch--quantity" />
-            {metric.quantityLabel}
-          </span>
-        </div>
-      )}
+      <div className="prog-card__bar">
+        {hasRate ? (
+          <div className="prog-legend" role="group" aria-label={`${metric.title} highlight`}>
+            {(["volume", "rate"] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={`prog-legend__item${emphasized === key ? " is-active" : ""}`}
+                aria-pressed={emphasized === key}
+                onClick={() => onFocus(key)}
+              >
+                <span className={`prog-legend__swatch prog-legend__swatch--${key}`} />
+                {key === "volume" ? metric.volumeLabel : `${metric.rateLabel} %`}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="prog-legend">
+            <span className="prog-legend__item is-active is-static">
+              <span className="prog-legend__swatch prog-legend__swatch--volume" />
+              {metric.volumeLabel}
+            </span>
+          </div>
+        )}
+        <button
+          type="button"
+          className="prog-card__toggle"
+          aria-expanded={expanded}
+          aria-controls={`prog-chart-${metric.id}`}
+          onClick={onToggle}
+        >
+          {expanded ? "Hide chart" : "Show chart"}
+          <span className="prog-card__chevron" aria-hidden="true" />
+        </button>
+      </div>
 
-      <TrendChart metric={metric} focus={focus} />
+      {expanded ? (
+        <div id={`prog-chart-${metric.id}`}>
+          <TrendChart metric={metric} focus={focus} />
+        </div>
+      ) : null}
     </article>
   );
 }
 
-export function ProgressView({ matches, initialFocus = "quantity" }: { matches: MatchStats[]; initialFocus?: Focus }) {
+export function ProgressView({ matches, initialFocus = "volume" }: { matches: MatchStats[]; initialFocus?: Focus }) {
   const [focus, setFocus] = useState<Focus>(initialFocus);
   const metrics = progressMetrics(matches);
-  const matchCount = metrics[0]?.points.length ?? 0;
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const allOpen = metrics.length > 0 && metrics.every((metric) => expanded.has(metric.id));
+  const toggle = (id: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   return (
     <section className="progress" aria-label="Progress across matches">
@@ -553,13 +595,13 @@ export function ProgressView({ matches, initialFocus = "quantity" }: { matches: 
         <div>
           <h2 className="board__heading">Progress</h2>
           <p className="progress__sub">
-            Match-by-match trend · {matchCount} {matchCount === 1 ? "match" : "matches"}
+            Match-by-match trend · {matches.length} {matches.length === 1 ? "match" : "matches"}
           </p>
         </div>
         <div className="progress__focus" role="group" aria-label="Highlight">
           <span className="progress__focus-label">Highlight</span>
           <div className="match-nav__pills">
-            {(["quantity", "quality"] as const).map((key) => (
+            {(["volume", "rate"] as const).map((key) => (
               <button
                 key={key}
                 type="button"
@@ -567,23 +609,37 @@ export function ProgressView({ matches, initialFocus = "quantity" }: { matches: 
                 aria-pressed={focus === key}
                 onClick={() => setFocus(key)}
               >
-                {key === "quantity" ? "Quantity" : "Quality"}
+                {key === "volume" ? "Volume" : "Rate"}
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => setExpanded(allOpen ? new Set() : new Set(metrics.map((metric) => metric.id)))}
+          >
+            {allOpen ? "Collapse all" : "Expand all"}
+          </button>
         </div>
       </div>
 
       <div className="progress__grid">
         {metrics.map((metric) => (
-          <MetricCard key={metric.id} metric={metric} focus={focus} onFocus={setFocus} />
+          <MetricCard
+            key={metric.id}
+            metric={metric}
+            focus={focus}
+            onFocus={setFocus}
+            expanded={expanded.has(metric.id)}
+            onToggle={() => toggle(metric.id)}
+          />
         ))}
       </div>
 
       <p className="progress__note">
-        Quantity is the raw count per match; quality is the success rate. The dotted line marks the average of the
-        highlighted series. Back-to-goal matches are compared, Fest included; only metrics collected in every one of
-        them are shown. <span className="progress__note-star">*</span> played fewer than 90 minutes.
+        Volume is the raw count per match; rate is the success rate. The dotted line marks the average of the
+        highlighted series. <span className="progress__note-star">*</span> played fewer than 90 minutes — numbers are
+        what he did in the minutes played.
       </p>
     </section>
   );

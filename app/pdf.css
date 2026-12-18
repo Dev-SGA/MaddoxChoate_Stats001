@@ -1099,3 +1099,11 @@
   width: 12px;
   height: 12px;
 }
+
+.spdf-head__fixtures--compact {
+  gap: 9px;
+}
+
+.spdf-head__fixtures--compact .spdf-head__fixture {
+  gap: 2px;
+}

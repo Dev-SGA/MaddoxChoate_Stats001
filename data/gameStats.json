@@ -17,27 +17,32 @@
       "shortLabel": "SGA",
       "logo": "/clubs/sga-fc.png",
       "backToGoalDuels": {
-        "heldOff": 8
-      },
-      "backToGoalPlay": {
-        "verticalPasses": 4,
-        "keyPasses": 1,
-        "completed": 3,
-        "incomplete": 1,
+        "heldOff": 7,
+        "total": 11,
+        "neutral": 3,
+        "lost": 1,
+        "verticalPasses": 1,
+        "keyPasses": 0,
         "videoLink": "https://drive.google.com/file/d/1RUGM5pSsSJ0MP2JMkX9Y17KBqHPTiOXo/view?usp=drive_link"
       },
-      "oneVoneFinishing": {
-        "shots": 3,
-        "duelsWon": 4,
-        "goals": 1,
-        "videoLink": ""
+      "offensiveActions": {
+        "passes": {
+          "completed": 8,
+          "incomplete": 3,
+          "finalThirdCompleted": 3,
+          "finalThirdIncomplete": 2
+        },
+        "duels1v1": {
+          "won": 4,
+          "lost": 0,
+          "shots": 3
+        }
       },
       "finishing": {
         "shots": 5,
         "onTarget": 3,
         "goals": 1,
-        "offTarget": 1,
-        "blocked": 1,
+        "offTarget": 2,
         "videoLink": "https://drive.google.com/file/d/1n9Y_y0qkeonpGk7T6Mf3MkZ8Zkh1cqmO/view?usp=drive_link"
       }
     },
@@ -46,33 +51,33 @@
       "label": "vs Houston Rangers",
       "shortLabel": "Houston Rangers",
       "logo": "/clubs/houston-rangers.png",
-      "duels1v1": {
-        "total": 10,
-        "positive": 2,
-        "negative": 8,
-        "goals": 1,
-        "progressedToGoal": 1,
-        "wonNoProgression": 1,
-        "videoLink": "https://drive.google.com/file/d/1fOsiKZjOeYVHVGRiFAjg1wi7J3RA_kWh/view?usp=drive_link"
+      "backToGoalDuels": {
+        "heldOff": 4,
+        "total": 7,
+        "neutral": 2,
+        "lost": 1,
+        "verticalPasses": 2,
+        "keyPasses": 0
       },
-      "runsInBehind": {
-        "runs": 7,
-        "received": 4,
-        "shots": 1,
-        "goals": 1,
-        "videoLink": "https://drive.google.com/file/d/1VHDaCgSwO_IbLhLtlQcSHJNsNtMx_CQ4/view?usp=drive_link"
-      },
-      "passing": {
-        "finalThird": 18,
-        "intoBox": 4
+      "offensiveActions": {
+        "passes": {
+          "completed": 24,
+          "incomplete": 2,
+          "finalThirdCompleted": 16,
+          "finalThirdIncomplete": 1
+        },
+        "duels1v1": {
+          "won": 2,
+          "lost": 5,
+          "shots": 2,
+          "videoLink": "https://drive.google.com/file/d/1fOsiKZjOeYVHVGRiFAjg1wi7J3RA_kWh/view?usp=drive_link"
+        }
       },
       "finishing": {
         "shots": 6,
         "onTarget": 2,
         "goals": 1,
-        "offTarget": 2,
-        "blocked": 1,
-        "woodwork": 1
+        "offTarget": 4
       }
     },
     {
@@ -81,29 +86,33 @@
       "shortLabel": "Nashville SC",
       "logo": "/clubs/nashville-sc.png",
       "backToGoalDuels": {
-        "heldOff": 8,
-        "videoLink": "https://drive.google.com/file/d/1QwJGmOXMoO6fFPjchTx8iiHo9kk15bxw/view?usp=drive_link"
-      },
-      "backToGoalPlay": {
+        "heldOff": 3,
+        "total": 10,
+        "neutral": 5,
+        "lost": 2,
         "verticalPasses": 1,
         "keyPasses": 0,
-        "completed": 8,
-        "incomplete": 0,
-        "note": "Only 1 forward — rest backwards"
+        "videoLink": "https://drive.google.com/file/d/1QwJGmOXMoO6fFPjchTx8iiHo9kk15bxw/view?usp=drive_link"
       },
-      "oneVoneFinishing": {
-        "shots": 0,
-        "duelsWon": 0,
-        "total": 2,
-        "goals": 0,
-        "videoLink": "https://drive.google.com/file/d/1U_eQYSgl1yEHUyLcqOtf4uWb9Yn5W0Zr/view?usp=drive_link"
+      "offensiveActions": {
+        "passes": {
+          "completed": 12,
+          "incomplete": 1,
+          "finalThirdCompleted": 4,
+          "finalThirdIncomplete": 0
+        },
+        "duels1v1": {
+          "won": 0,
+          "lost": 1,
+          "shots": 0,
+          "videoLink": "https://drive.google.com/file/d/1U_eQYSgl1yEHUyLcqOtf4uWb9Yn5W0Zr/view?usp=drive_link"
+        }
       },
       "finishing": {
         "shots": 1,
         "onTarget": 0,
         "goals": 0,
-        "offTarget": 0,
-        "blocked": 1,
+        "offTarget": 1,
         "videoLink": "https://drive.google.com/file/d/1b_y6lDbaKqv7ty4Eni8YPWr84D6QSP2G/view?usp=drive_link"
       }
     },

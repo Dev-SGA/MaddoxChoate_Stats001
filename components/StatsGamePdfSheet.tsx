@@ -769,14 +769,14 @@ export function StatsGamePdfSheet({
               {meta.subtitle}
             </span>
             {fixtures?.length ? (
-              <span className="spdf-head__fixtures">
+              <span className={`spdf-head__fixtures${fixtures.length > 3 ? " spdf-head__fixtures--compact" : ""}`}>
                 {fixtures.map((fixture) => (
                   <span key={fixture.id} className="spdf-head__fixture">
                     {fixture.logo ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={fixture.logo} alt="" className="spdf-head__fixture-logo" />
                     ) : null}
-                    {fixture.shortLabel}
+                    {fixtures.length > 3 ? null : fixture.shortLabel}
                     {fixture.minutes ? <em>{fixture.minutes}&apos;</em> : null}
                   </span>
                 ))}

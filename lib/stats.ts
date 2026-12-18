@@ -127,6 +127,8 @@ export type MatchStats = {
   games?: number;
   /** Matches behind a combined view, for the PDF header. */
   fixtures?: Fixture[];
+  /** Combined view divided by the games played. */
+  perGame?: boolean;
 };
 
 export type Fixture = { id: string; shortLabel: string; logo?: string; minutes?: number };
@@ -264,7 +266,10 @@ export function combinedMatch(matches: MatchStats[], id: string, label: string):
     label,
     shortLabel: label,
     event: matches[0]?.event,
-    minutes: matches.reduce((sum, match) => sum + (match.minutes ?? 90), 0),
+    // Only when every match recorded its minutes (older matches did not).
+    minutes: matches.every((match) => match.minutes != null)
+      ? matches.reduce((sum, match) => sum + (match.minutes ?? 0), 0)
+      : undefined,
     games: matches.length,
     fixtures: matches.map((match) => ({
       id: match.id,
@@ -283,8 +288,34 @@ export function combinedMatch(matches: MatchStats[], id: string, label: string):
   };
 }
 
+/** Season numbers divided by the games played (averages keep one decimal; rates stay the same). */
+export function perGameMatch(season: MatchStats): MatchStats {
+  const games = season.games ?? 0;
+  const factor = games > 0 ? 1 / games : 0;
+  const scale = <T>(value: T): T => {
+    if (typeof value === "number") return (value * factor) as T;
+    if (Array.isArray(value) || value === null || typeof value !== "object") return value;
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, scale(v)])) as T;
+  };
+  return {
+    ...season,
+    backToGoalDuels: scale(season.backToGoalDuels),
+    offensiveActions: scale(season.offensiveActions),
+    finishing: scale(season.finishing),
+    perGame: true,
+  };
+}
+
 function minutesNote(match: MatchStats): string {
-  if (match.games) return `${match.games} matches combined · ${match.minutes}' played`;
+  if (match.games) {
+    return [
+      `${match.games} matches combined`,
+      match.minutes ? `${match.minutes}' played` : null,
+      match.perGame ? "average per game" : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
   if (!match.minutes || match.minutes >= 90) return "";
   return match.projected ? `Proj. 90' (played ${match.minutes}')` : `${match.minutes}' played`;
 }
@@ -313,7 +344,7 @@ export function toGameStats(report: StatsReport, match: MatchStats): GameStats {
       subtitle: [match.event !== match.label ? match.event : undefined, match.label, minutesNote(match)]
         .filter(Boolean)
         .join(" · "),
-      fileSlug: `${report.meta.session}-${match.id}${match.projected ? "-proj90" : ""}`,
+      fileSlug: `${report.meta.session}-${match.id}${match.projected ? "-proj90" : ""}${match.perGame ? "-per-game" : ""}`,
     },
     player: report.player,
     opponentLogo: match.logo,
@@ -339,10 +370,10 @@ export type ProgressPoint = {
   label: string;
   shortLabel: string;
   logo?: string;
-  quantity: number;
+  volume: number;
   /** Success rate in percent (0-100). */
-  quality?: number;
-  qualityDetail?: string;
+  rate?: number;
+  rateDetail?: string;
   /** Minutes played, when shorter than a full match. */
   minutes?: number;
   event?: string;
@@ -352,19 +383,13 @@ export type ProgressMetric = {
   id: string;
   title: string;
   phase: "hold-up-play" | "attacking" | "finishing";
-  quantityLabel: string;
-  qualityLabel?: string;
+  volumeLabel: string;
+  rateLabel?: string;
   points: ProgressPoint[];
 };
 
-/**
- * Match-by-match trend metrics for the back-to-goal matches (Fest included). A metric — and its quality
- * series — is shown only when it was collected in every one of those matches.
- */
+/** Match-by-match trend metrics (same model as the Hudson Cicala report): a volume and, where it applies, a rate. */
 export function progressMetrics(allMatches: MatchStats[]): ProgressMetric[] {
-  const matches = allMatches.filter((match) => match.backToGoalPlay || match.backToGoalDuels);
-  if (matches.length === 0) return [];
-
   const base = (match: MatchStats) => ({
     id: match.id,
     label: match.label,
@@ -373,106 +398,89 @@ export function progressMetrics(allMatches: MatchStats[]): ProgressMetric[] {
     minutes: match.minutes,
     event: match.event,
   });
-  /** Values per match, or null when any match did not collect it. */
-  const collect = (pick: (match: MatchStats) => number | null | undefined): number[] | null => {
-    const values = matches.map(pick);
-    return values.every((value): value is number => value != null) ? values : null;
+  /** One metric over the matches that recorded it. */
+  const metric = (
+    head: Omit<ProgressMetric, "points">,
+    pick: (match: MatchStats) => { volume: number; part?: number; whole?: number; detail?: string } | null,
+  ): ProgressMetric | null => {
+    const points = allMatches.flatMap((match) => {
+      const value = pick(match);
+      if (!value) return [];
+      const withRate = head.rateLabel != null && value.whole != null && value.part != null;
+      return [
+        {
+          ...base(match),
+          volume: value.volume,
+          ...(withRate ? { rate: rate(value.part!, value.whole!), rateDetail: value.detail } : {}),
+        },
+      ];
+    });
+    return points.length > 0 ? { ...head, points } : null;
   };
 
-  const heldOff = collect((match) => match.backToGoalDuels?.heldOff);
-  const verticalPasses = collect((match) => match.backToGoalPlay?.verticalPasses ?? match.backToGoalDuels?.verticalPasses);
-  const keyPasses = collect((match) => match.backToGoalPlay?.keyPasses ?? match.backToGoalDuels?.keyPasses);
-  const passesCompleted = collect((match) => match.backToGoalPlay?.completed);
-  const passesIncomplete = collect((match) => match.backToGoalPlay?.incomplete);
-  const duelsWon = collect((match) => match.oneVoneFinishing?.duelsWon ?? match.offensiveActions?.duels1v1.won);
-  const duelsTotal = collect(
-    (match) =>
-      match.oneVoneFinishing?.total ??
-      (match.offensiveActions ? match.offensiveActions.duels1v1.won + match.offensiveActions.duels1v1.lost : undefined),
-  );
-  const shots = collect((match) => match.finishing?.shots);
-  const onTarget = collect((match) => match.finishing?.onTarget);
-  const goals = collect((match) => match.finishing?.goals);
-
-  const metrics: (ProgressMetric | null)[] = [
-    heldOff
-      ? {
-          id: "back-to-goal-duels",
-          title: "Back-to-Goal Duels",
-          phase: "hold-up-play",
-          quantityLabel: "Hold-ups",
-          points: matches.map((match, i) => ({ ...base(match), quantity: heldOff[i] })),
-        }
-      : null,
-    verticalPasses
-      ? {
-          id: "vertical-passes",
-          title: "Vertical Passes",
-          phase: "hold-up-play",
-          quantityLabel: "Vertical passes",
-          ...(passesCompleted && passesIncomplete ? { qualityLabel: "Pass completion" } : {}),
-          points: matches.map((match, i) => {
-            if (!passesCompleted || !passesIncomplete) return { ...base(match), quantity: verticalPasses[i] };
-            const attempts = passesCompleted[i] + passesIncomplete[i];
-            return {
-              ...base(match),
-              quantity: verticalPasses[i],
-              quality: rate(passesCompleted[i], attempts),
-              qualityDetail: `${passesCompleted[i]} of ${attempts} completed`,
-            };
-          }),
-        }
-      : null,
-    keyPasses
-      ? {
-          id: "key-passes",
-          title: "Key Passes",
-          phase: "hold-up-play",
-          quantityLabel: "Key passes",
-          points: matches.map((match, i) => ({ ...base(match), quantity: keyPasses[i] })),
-        }
-      : null,
-    duelsWon
-      ? {
-          id: "one-v-one",
-          title: "1v1 Duels Won",
-          phase: "finishing",
-          quantityLabel: "Won",
-          ...(duelsTotal ? { qualityLabel: "Win rate" } : {}),
-          points: matches.map((match, i) => ({
-            ...base(match),
-            quantity: duelsWon[i],
-            ...(duelsTotal
-              ? { quality: rate(duelsWon[i], duelsTotal[i]), qualityDetail: `${duelsWon[i]} of ${duelsTotal[i]} won` }
-              : {}),
-          })),
-        }
-      : null,
-    shots && onTarget
-      ? {
-          id: "shots",
-          title: "Shots",
-          phase: "finishing",
-          quantityLabel: "Shots",
-          qualityLabel: "On target",
-          points: matches.map((match, i) => ({
-            ...base(match),
-            quantity: shots[i],
-            quality: rate(onTarget[i], shots[i]),
-            qualityDetail: `${onTarget[i]} of ${shots[i]} on target`,
-          })),
-        }
-      : null,
-    goals
-      ? {
-          id: "goals",
-          title: "Goals",
-          phase: "finishing",
-          quantityLabel: "Goals",
-          points: matches.map((match, i) => ({ ...base(match), quantity: goals[i] })),
-        }
-      : null,
+  const metrics = [
+    metric(
+      {
+        id: "back-to-goal-duels",
+        title: "Back-to-Goal Duels Won",
+        phase: "hold-up-play",
+        volumeLabel: "Duels won",
+        rateLabel: "Won",
+      },
+      (match) => {
+        const duels = match.backToGoalDuels;
+        if (!duels) return null;
+        const total = duels.total ?? duels.heldOff;
+        return { volume: duels.heldOff, part: duels.heldOff, whole: total, detail: `${duels.heldOff} of ${total} won` };
+      },
+    ),
+    metric(
+      { id: "one-v-one", title: "1v1 Duels", phase: "attacking", volumeLabel: "1v1 duels", rateLabel: "Won" },
+      (match) => {
+        const duels = match.offensiveActions?.duels1v1;
+        if (!duels) return null;
+        const total = duels.won + duels.lost;
+        return { volume: total, part: duels.won, whole: total, detail: `${duels.won} of ${total} won` };
+      },
+    ),
+    metric({ id: "shots", title: "Total Shots", phase: "finishing", volumeLabel: "Shots" }, (match) =>
+      match.finishing ? { volume: match.finishing.shots } : null,
+    ),
+    metric(
+      { id: "passes", title: "Passes", phase: "attacking", volumeLabel: "Passes", rateLabel: "Accurate" },
+      (match) => {
+        const passes = match.offensiveActions?.passes;
+        if (!passes) return null;
+        const total = passes.completed + passes.incomplete;
+        return {
+          volume: total,
+          part: passes.completed,
+          whole: total,
+          detail: `${passes.completed} of ${total} accurate`,
+        };
+      },
+    ),
+    metric(
+      {
+        id: "final-third-passes",
+        title: "Final-Third Passes",
+        phase: "attacking",
+        volumeLabel: "Final-third passes",
+        rateLabel: "Accurate",
+      },
+      (match) => {
+        const passes = match.offensiveActions?.passes;
+        if (!passes) return null;
+        const total = passes.finalThirdCompleted + passes.finalThirdIncomplete;
+        return {
+          volume: total,
+          part: passes.finalThirdCompleted,
+          whole: total,
+          detail: `${passes.finalThirdCompleted} of ${total} accurate`,
+        };
+      },
+    ),
   ];
 
-  return metrics.filter((metric): metric is ProgressMetric => metric !== null);
+  return metrics.filter((item): item is ProgressMetric => item !== null);
 }
